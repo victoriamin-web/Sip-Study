@@ -12,7 +12,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import {
-  DRINKS, TOPPINGS, CUPS, MUSIC, STARTER, DEFAULT_PREFS,
+  DRINKS, TOPPINGS, MUSIC, STARTER, DEFAULT_PREFS,
   MIN_DURATION, MAX_DURATION, DURATION_STEP, coinsFor, coinsForAbandon, byId,
 } from './public/catalog.js';
 
@@ -77,9 +77,9 @@ async function verifyPassword(pw, stored) {
 }
 const sha256 = s => crypto.createHash('sha256').update(s).digest('hex');
 
-function createSession(username) {
+function createSession(email) {
   const token = crypto.randomBytes(32).toString('base64url');
-  db.sessions[sha256(token)] = { username, expires: Date.now() + SESSION_DAYS * 864e5 };
+  db.sessions[sha256(token)] = { email, expires: Date.now() + SESSION_DAYS * 864e5 };
   persist();
   return token;
 }
@@ -96,7 +96,7 @@ function currentUser(req) {
   if (!token) return null;
   const s = db.sessions[sha256(token)];
   if (!s || s.expires < Date.now()) return null;
-  return db.users[s.username] || null;
+  return db.users[s.email] || null;
 }
 function sessionCookie(token, maxAgeSec) {
   return `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${SECURE_COOKIE ? '; Secure' : ''}`;
@@ -114,9 +114,9 @@ function throttled(ip) {
 
 // ------------------------------------------------------------ user state --
 
-function newUser(username, passwordHash) {
+function newUser(email, passwordHash) {
   return {
-    username,
+    email,
     passwordHash,
     createdAt: Date.now(),
     coins: 0,
@@ -135,7 +135,7 @@ function elapsedMs(active, now = Date.now()) {
 
 function publicState(u) {
   return {
-    username: u.username,
+    email: u.email,
     coins: u.coins,
     owned: u.owned,
     prefs: u.prefs,
@@ -171,22 +171,27 @@ function recordSession(u, entry) {
 }
 
 const isStr = v => typeof v === 'string';
-function sanitizePrefs(u, input) {
-  const p = { ...u.prefs };
-  delete p.theme; delete p.wobble; delete p.face;
+const PREF_KEYS = Object.keys(DEFAULT_PREFS);
+function sanitizePrefs(u, input, base = u.prefs) {
+  const p = {};
+  for (const k of PREF_KEYS) p[k] = base?.[k] ?? DEFAULT_PREFS[k];
   const o = u.owned;
+  if (!o.drinks.includes(p.drinkId)) p.drinkId = DEFAULT_PREFS.drinkId;
+  if (!Array.isArray(p.toppings)) p.toppings = [];
+  p.toppings = p.toppings.filter(t => o.toppings.includes(t));
+  if (!byId(MUSIC, p.music)) p.music = DEFAULT_PREFS.music;
+  if (!Number.isInteger(p.durationMin) || p.durationMin < MIN_DURATION || p.durationMin > MAX_DURATION ||
+      p.durationMin % DURATION_STEP) p.durationMin = DEFAULT_PREFS.durationMin;
   if (isStr(input.drinkId) && o.drinks.includes(input.drinkId)) p.drinkId = input.drinkId;
   if (Array.isArray(input.toppings)) {
     p.toppings = [...new Set(input.toppings.filter(t => isStr(t) && o.toppings.includes(t)))];
   }
-  if (isStr(input.cupId) && o.cups.includes(input.cupId)) p.cupId = input.cupId;
-  if (typeof input.labels === 'boolean') p.labels = input.labels;
   if (isStr(input.music) && byId(MUSIC, input.music)) p.music = input.music;
   if (typeof input.volume === 'number' && isFinite(input.volume)) p.volume = Math.min(1, Math.max(0, input.volume));
   if (typeof input.sfx === 'boolean') p.sfx = input.sfx;
+  if (typeof input.playing === 'boolean') p.playing = input.playing;
   if (Number.isInteger(input.durationMin) && input.durationMin >= MIN_DURATION &&
       input.durationMin <= MAX_DURATION && input.durationMin % DURATION_STEP === 0) p.durationMin = input.durationMin;
-  if (isStr(input.task)) p.task = input.task.slice(0, 80);
   return p;
 }
 
@@ -195,7 +200,7 @@ function sanitizePrefs(u, input) {
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
-  '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
+  '.ico': 'image/x-icon', '.webp': 'image/webp', '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
 };
 
 function send(res, status, body, headers = {}) {
@@ -240,28 +245,29 @@ async function serveFile(res, rel) {
   } catch { fail(res, 404, 'not found'); }
 }
 
-const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const readEmail = body => String(body.email || '').trim().toLowerCase();
 
 const api = {
   async 'POST /api/signup'(req, res, body) {
-    const username = String(body.username || '').trim().toLowerCase();
+    const email = readEmail(body);
     const password = String(body.password || '');
-    if (!USERNAME_RE.test(username)) return fail(res, 400, 'Username: 3–20 letters, numbers or _');
+    if (email.length > 254 || !EMAIL_RE.test(email)) return fail(res, 400, 'Please enter a valid email address');
     if (password.length < 8 || password.length > 200) return fail(res, 400, 'Password must be at least 8 characters');
-    if (db.users[username]) return fail(res, 409, 'That username is taken');
-    db.users[username] = newUser(username, await hashPassword(password));
-    const token = createSession(username);
+    if (db.users[email]) return fail(res, 409, 'An account with that email already exists');
+    db.users[email] = newUser(email, await hashPassword(password));
+    const token = createSession(email);
     send(res, 201, { ok: true }, { 'Set-Cookie': sessionCookie(token, SESSION_DAYS * 86400) });
   },
 
   async 'POST /api/login'(req, res, body) {
-    const username = String(body.username || '').trim().toLowerCase();
+    const email = readEmail(body);
     const password = String(body.password || '');
-    const u = db.users[username];
+    const u = Object.hasOwn(db.users, email) ? db.users[email] : null;
     // Always run scrypt so response time does not reveal whether a user exists.
     const ok = await verifyPassword(password, u?.passwordHash ?? 'scrypt$AAAAAAAAAAAAAAAAAAAAAA==$AAAA');
-    if (!u || !ok) return fail(res, 401, 'Wrong username or password');
-    const token = createSession(username);
+    if (!u || !ok) return fail(res, 401, 'Wrong email or password');
+    const token = createSession(email);
     send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(token, SESSION_DAYS * 86400) });
   },
 
@@ -277,14 +283,14 @@ const api = {
     const next = sanitizePrefs(u, body);
     if (u.active) { // the drink being sipped cannot be swapped mid-session
       next.drinkId = u.prefs.drinkId; next.toppings = u.prefs.toppings;
-      next.cupId = u.prefs.cupId; next.durationMin = u.prefs.durationMin;
+      next.durationMin = u.prefs.durationMin;
     }
     u.prefs = next; persist();
     send(res, 200, { prefs: u.prefs });
   },
 
   async 'POST /api/buy'(req, res, body, u) {
-    const kinds = { drink: ['drinks', DRINKS], topping: ['toppings', TOPPINGS], cup: ['cups', CUPS] };
+    const kinds = { drink: ['drinks', DRINKS], topping: ['toppings', TOPPINGS] };
     const k = kinds[body.kind];
     if (!k) return fail(res, 400, 'Unknown item type');
     const [bucket, list] = k;
@@ -303,8 +309,7 @@ const api = {
     const prefs = sanitizePrefs(u, body);
     u.prefs = prefs;
     u.active = {
-      drinkId: prefs.drinkId, toppings: prefs.toppings, cupId: prefs.cupId,
-      durationMin: prefs.durationMin, task: prefs.task,
+      drinkId: prefs.drinkId, toppings: prefs.toppings, durationMin: prefs.durationMin,
       startedAt: Date.now(), pausedAt: null, pausedTotalMs: 0,
     };
     persist();
@@ -335,7 +340,7 @@ const api = {
     const coins = coinsFor(a.durationMin);
     u.coins += coins;
     u.active = null;
-    recordSession(u, { drinkId: a.drinkId, minutes: a.durationMin, coins, completed: true, task: a.task, endedAt: Date.now() });
+    recordSession(u, { drinkId: a.drinkId, minutes: a.durationMin, coins, completed: true, endedAt: Date.now() });
     persist();
     send(res, 200, { ...publicState(u), reward: { coins, minutes: a.durationMin } });
   },
@@ -347,11 +352,21 @@ const api = {
     const coins = coinsForAbandon(minutes);
     u.coins += coins;
     u.active = null;
-    recordSession(u, { drinkId: a.drinkId, minutes, coins, completed: false, task: a.task, endedAt: Date.now() });
+    recordSession(u, { drinkId: a.drinkId, minutes, coins, completed: false, endedAt: Date.now() });
     persist();
     send(res, 200, { ...publicState(u), reward: { coins, minutes, abandoned: true } });
   },
 };
+
+// Keep stored users in step with the current catalog (items can be retired).
+for (const u of Object.values(db.users)) {
+  u.owned = {
+    drinks: [...new Set([...STARTER.drinks, ...(u.owned?.drinks || []).filter(id => byId(DRINKS, id))])],
+    toppings: [...new Set([...STARTER.toppings, ...(u.owned?.toppings || []).filter(id => byId(TOPPINGS, id))])],
+  };
+  u.prefs = sanitizePrefs(u, u.prefs || {}, structuredClone(DEFAULT_PREFS));
+  if (u.active && !byId(DRINKS, u.active.drinkId)) u.active = null;
+}
 
 const server = http.createServer(async (req, res) => {
   try {

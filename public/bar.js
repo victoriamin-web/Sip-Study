@@ -41,7 +41,7 @@ const GLASSES = {
   pinacolada: {
     cx: 842, flat: false, full: 228, base: 515, fizz: 0,
     profile: [[219, 56], [245, 50], [268, 48], [300, 57], [330, 65], [350, 60], [370, 45], [388, 28], [400, 13], [406, 2]],
-    keep: [[838, 204, 22, 'front'], [822, 172, 20, 'front'], [898, 190, 48]], surface: '#fff4dc', deep: '#eecb8a',
+    keep: [[838, 204, 22], [822, 172, 20], [898, 190, 48]], surface: '#fff4dc', deep: '#eecb8a',
     cherry: { x: 814, y: 200, rot: -16, behind: true }, // next to the cherry already in the art
     right: { behind: true, cinnamon: [946, 168, 62, -8], orange: [952, 236, 60, 18], mint: [866, 214, 44, 0, 'front'], flower: [964, 198, 38, 0] },
   },
@@ -99,15 +99,12 @@ export class Bar {
     // ice and peach slices lifted out of the glass art (see tools/build-assets.py)
     this.parts = await fetch('/img/parts.json').then(r => r.json());
     await Promise.all(Object.values(this.parts).flat().map(async p => { p.img = await loadImage(p.src); }));
-    this.garnish = {};
-    for (const [id, g] of Object.entries(GLASSES)) {
+    for (const g of Object.values(GLASSES)) {
       g.bottom = g.profile[g.profile.length - 1][0];
       // toppings come to rest where the glass is still wide enough to hold them
       g.restY = g.bottom - 2;
       for (let y = g.bottom; y > g.full; y--) if (hwAt(g, y) >= 24) { g.restY = y; break; }
       g.inside = insidePath(g);
-      // garnish painted into the glass art: its keep circles, minus the inside of the glass
-      if (g.keep.some(k => k[3] === 'front')) this.garnish[id] = garnishLayer(g, this.images[`glass-${id}`], this.images.bg);
     }
   }
 
@@ -312,28 +309,21 @@ export class Bar {
     for (const id of ['icecream', 'cream']) {
       if (!sel.includes(id)) continue;
       const tr = this.trimmed[id];
+      const w = below ? below.w * 0.72 : hwS * 2 + 4;
+      const full = Math.min(w * tr.h / tr.w, below ? below.full * 0.62 : 24 + w * 0.24);
       const base = below ? below.y + below.h * 0.3 : surfY + sink;
       if (id === 'icecream') {
-        // a round, freshly scooped ball sitting on the drink (never wider than the glass)
-        const w = Math.min(hwS * 2 + 4, 110, Math.max(70, hwS * 1.45));
-        const full = w * 0.88;
         const solid = smoothstep(0.03, 0.3, f);  // 1 = whole scoop, 0 = fully slumped
         const left = smoothstep(0, 0.08, f);     // what's left of the melt at the very end
         const h = full * (0.12 + 0.88 * solid) * left;
         this._meltPool(L, g, tr, base, w, solid, left);
         if (h > 0.5) {
-          const sw = w * (1 + 0.06 * (1 - solid));
           L.globalAlpha = left;
-          L.imageSmoothingEnabled = false;
-          L.drawImage(this._scoop(w, full), Math.round(g.cx - sw / 2 - ox), Math.round(base - h - oy), Math.round(sw), Math.round(h));
-          L.imageSmoothingEnabled = true;
+          draw(id, g.cx, base - h, w * (1 + 0.06 * (1 - solid)), h);
           L.globalAlpha = 1;
         }
         below = { y: base - h, h, w, full };
       } else {
-        const onScoop = below && sel.includes('icecream');
-        const w = below ? below.w * 0.72 : hwS * 2 + 4;
-        const full = Math.min(w * tr.h / tr.w, below ? below.full * (onScoop ? 0.5 : 0.62) : 24 + w * 0.24);
         draw(id, g.cx, base - full, w, full);
         below = { y: base - full, h: full, w, full };
       }
@@ -377,59 +367,9 @@ export class Bar {
         L.restore();
       }
     }
-    // garnish hanging on the front rim of the glass art stays in front of a tall stack
-    if (this.garnish[this.drinkId] && (sel.includes('icecream') || sel.includes('cream'))) {
-      L.drawImage(this.garnish[this.drinkId], 0, 0);
-    }
     // rim garnish in front of the glass
     if (sel.includes('cherry') && !g.cherry.behind) this._cherry(L, g);
     this._rightGarnish(L, g, true);
-  }
-
-  // A scoop of ice cream: a shaded ball with the scalloped lip a scoop
-  // leaves, drawn small and blown up so its pixels match the glass art.
-  _scoop(w, h) {
-    const P = 3, W = Math.max(10, Math.round(w / P)), H = Math.max(9, Math.round(h / P));
-    const key = W + 'x' + H;
-    if (this._scoopKey === key) return this._scoopImg;
-    const c = mk(W, H), x = c.getContext('2d');
-    // warm peach ice cream, matching the topping tile
-    const SHINE = '#fff1d6', LIGHT = '#ffcf8c', BASE = '#f5a35a', MID = '#de8545', SHADE = '#b5602e';
-    const cx = W / 2, bodyY = H * 0.475, rx = W * 0.42, ry = H * 0.42;
-    const lipY = H * 0.8, lrx = W * 0.45, lry = H * 0.1, br = Math.max(1.8, W * 0.085);
-    const n = Math.max(7, Math.round((2 * lrx) / (br * 1.05)));
-    const bump = (a, front, i) => { // one fold of the ruffle; sizes vary a little so it looks hand-scooped
-      const r = br * (0.85 + 0.3 * ((i * 7919) % 5) / 4);
-      const px = cx + lrx * Math.cos(a), py = lipY + lry * Math.sin(a);
-      const gg = x.createRadialGradient(px - r * 0.3, py - r * 0.6, 0, px, py + r * 0.3, r * 1.25);
-      gg.addColorStop(0, front ? LIGHT : BASE); gg.addColorStop(0.45, front ? BASE : MID); gg.addColorStop(0.8, MID); gg.addColorStop(1, SHADE);
-      x.fillStyle = gg; x.beginPath(); x.ellipse(px, py, r * 1.1, r * 0.9, 0, 0, Math.PI * 2); x.fill();
-    };
-    for (let i = 0; i < n; i++) bump(Math.PI + (i + 0.5) * Math.PI / n, false, i); // back of the lip
-    // the ball
-    const body = x.createRadialGradient(cx - rx * 0.38, bodyY - ry * 0.42, 0, cx + rx * 0.1, bodyY + ry * 0.1, rx * 1.12);
-    body.addColorStop(0, LIGHT); body.addColorStop(0.42, BASE); body.addColorStop(0.78, MID); body.addColorStop(1, SHADE);
-    x.fillStyle = body;
-    x.beginPath(); x.ellipse(cx, bodyY, rx, ry, 0, 0, Math.PI * 2); x.fill();
-    // the curl the scoop drags across the ball, and a few little pits
-    x.lineWidth = 1;
-    x.strokeStyle = MID;
-    x.beginPath(); x.ellipse(cx + rx * 0.22, bodyY + ry * 0.12, rx * 0.7, ry * 0.52, -0.3, Math.PI * 1.0, Math.PI * 1.62); x.stroke();
-    x.strokeStyle = LIGHT;
-    x.beginPath(); x.ellipse(cx + rx * 0.22, bodyY + ry * 0.12 - 1, rx * 0.7, ry * 0.52, -0.3, Math.PI * 1.05, Math.PI * 1.55); x.stroke();
-    x.fillStyle = MID;
-    for (const [u, v] of [[0.4, 0.1], [-0.25, 0.38], [0.58, -0.25], [0.1, 0.55], [-0.5, 0.05]]) x.fillRect(Math.round(cx + u * rx), Math.round(bodyY + v * ry), 1, 1);
-    x.fillStyle = SHINE; // shine
-    x.beginPath(); x.ellipse(cx - rx * 0.4, bodyY - ry * 0.5, Math.max(1.2, rx * 0.2), Math.max(0.8, ry * 0.1), -0.5, 0, Math.PI * 2); x.fill();
-    // the ruffled lip the scoop leaves, wrapping the bottom of the ball
-    const order = [...Array(n).keys()].sort((a, b) => Math.abs(b - (n - 1) / 2) - Math.abs(a - (n - 1) / 2));
-    for (const i of order) bump((i + 0.5) * Math.PI / n, true, i + 3); // sides first, so the middle folds sit in front
-    // hard pixel edges, like the rest of the art
-    const img = x.getImageData(0, 0, W, H), d = img.data;
-    for (let i = 3; i < d.length; i += 4) d[i] = d[i] > 100 ? 255 : 0;
-    x.putImageData(img, 0, 0);
-    this._scoopKey = key; this._scoopImg = c;
-    return c;
   }
 
   // The melted part of the ice cream: a pale pool spreading across the
@@ -528,42 +468,14 @@ function smoothstep(a, b, x) {
 }
 
 // The inside of a glass, top to bottom, in canvas coordinates.
-function insidePath(g, lift = 30) {
+function insidePath(g) {
   const p = new Path2D();
-  const top = g.profile[0][0] - lift, bottom = g.profile[g.profile.length - 1][0];
+  const top = g.profile[0][0] - 30, bottom = g.profile[g.profile.length - 1][0];
   p.moveTo(g.cx - hwAt(g, top) - ORIGIN.x, top - ORIGIN.y);
   for (let y = top; y <= bottom; y += 2) p.lineTo(g.cx - hwAt(g, y) - ORIGIN.x, y - ORIGIN.y);
   for (let y = bottom; y >= top; y -= 2) p.lineTo(g.cx + hwAt(g, y) - ORIGIN.x, y - ORIGIN.y);
   p.closePath();
   return p;
-}
-
-// The garnish painted into a glass sprite that hangs on the front rim, on its
-// own: pixels inside its keep circles, above the drink, that stand out from
-// the clean background. Drawn over a tall stack of toppings.
-function garnishLayer(g, sprite, bg) {
-  const c = mk(), x = c.getContext('2d');
-  x.save();
-  const clip = new Path2D();
-  for (const [cx, cy, r] of g.keep.filter(k => k[3] === 'front')) { clip.moveTo(cx + r - ORIGIN.x, cy - ORIGIN.y); clip.arc(cx - ORIGIN.x, cy - ORIGIN.y, r, 0, Math.PI * 2); }
-  x.clip(clip);
-  const out = new Path2D();
-  out.rect(0, 0, CW, CH);
-  out.addPath(insidePath(g, g.profile[0][0] - g.full));
-  x.clip(out, 'evenodd');
-  x.drawImage(sprite, SPRITE.x - ORIGIN.x, SPRITE.y - ORIGIN.y);
-  x.restore();
-  const b = mk(), bx = b.getContext('2d');
-  bx.drawImage(bg, ORIGIN.x, ORIGIN.y, CW, CH, 0, 0, CW, CH);
-  const img = x.getImageData(0, 0, CW, CH), d = img.data, e = bx.getImageData(0, 0, CW, CH).data;
-  for (let i = 0; i < d.length; i += 4) {
-    if (!d[i + 3]) continue;
-    const dist = Math.abs(d[i] - e[i]) + Math.abs(d[i + 1] - e[i + 1]) + Math.abs(d[i + 2] - e[i + 2]);
-    const lift = Math.max(d[i], d[i + 1], d[i + 2]) - Math.max(e[i], e[i + 1], e[i + 2]); // garnish is brighter than the dark wall
-    d[i + 3] = Math.round(d[i + 3] * Math.min(1, Math.max(0, (dist - 30) / 40)) * Math.min(1, Math.max(0, (lift - 20) / 35)));
-  }
-  x.putImageData(img, 0, 0);
-  return c;
 }
 
 // Crop a sprite to its visible pixels.

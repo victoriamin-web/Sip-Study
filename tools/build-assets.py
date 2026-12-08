@@ -112,6 +112,16 @@ erase(bg, 1452, 612, 1580, 654, 16)    # Pause label
 erase(bg, 1468, 698, 1572, 740, 17)    # End label
 # BGM: copy an empty radio over the selected one
 bg[671:700, 932:962] = bg[630:659, 932:962]
+# toppings: the icons are drawn live (so the grid can change), keep only the
+# tile frames; there are nine toppings, so the tenth tile goes entirely
+TILE_X = [392, 486, 580, 674, 768]
+TILE_Y = [648, 744]
+TS = 76
+bg_tiles = bg.copy()  # icons are cut from the untouched tiles below
+for i in range(10):
+    x, y = TILE_X[i % 5], TILE_Y[i // 5]
+    erase(bg, x + 8, y + 8, x + 68, y + 68, 30 + i)
+erase(bg, 762, 736, 853, 830, 40)
 save(bg, OUT('main-bg.webp'))
 
 
@@ -120,10 +130,20 @@ save(bg, OUT('main-bg.webp'))
 # the liquid behind them is filled in (row by row, which suits the liquid's
 # top-to-bottom shading) and each piece is saved as its own sprite.
 # Coordinates are stage pixels. keep = garnish circles that must not be touched.
+# garnish: pieces of the art that hang on the rim; saved on their own and drawn
+# over the drink, so draining never has to work around them.
+# mint: a sprig standing in the drink; it is lifted out and sinks with the drink.
+WEDGE = [(874, 215), (886, 199), (896, 189), (910, 183), (930, 183), (948, 188), (962, 198), (972, 210),
+         (978, 223), (976, 228), (958, 232), (944, 240), (938, 236), (936, 224), (928, 217), (920, 218),
+         (917, 230), (912, 240), (904, 246), (894, 250), (886, 249), (880, 240), (875, 228)]
+MINT = [(828, 194), (846, 201), (855, 212), (857, 222), (869, 217), (898, 216), (898, 222), (889, 237),
+        (881, 247), (870, 250), (854, 251), (826, 248), (810, 236), (809, 229), (825, 226), (826, 210)]
 PARTS = {
     # region: the top of the drink where the ice floats; it moves as one piece.
-    'lemon': {'mode': 'region', 'region': (806, 244, 906, 336), 'keep': [(920, 233, 60)], 'fruit': []},
-    'peach': {'mode': 'region', 'region': (806, 254, 906, 336), 'keep': [(902, 214, 52), (840, 232, 34)],
+    'lemon': {'mode': 'region', 'region': (806, 244, 906, 336), 'keep': [], 'fruit': [],
+              'garnish': [('circle', (922, 231, 53))]},
+    'peach': {'mode': 'region', 'region': (806, 254, 906, 336), 'keep': [],
+              'garnish': [('poly', WEDGE)], 'mint': MINT,
               'fruit': [  # the two peach slices, traced from the art
                   [(830, 301), (845, 305), (852, 318), (852, 336), (845, 349), (830, 353), (815, 346), (809, 330), (812, 313)],
                   [(886, 333), (895, 342), (894, 360), (887, 378), (875, 393), (858, 401), (838, 403), (824, 396),
@@ -162,7 +182,7 @@ def save_part(k, kind, i, rgb, al):
             'w': int(bx1 - bx0), 'h': int(by1 - by0)}
 
 
-def split_region(k, rgb):
+def split_region(k, rgb, alpha):
     cfg = PARTS[k]
     h, w = rgb.shape[:2]
     yy, xx = np.mgrid[0:h, 0:w]
@@ -172,19 +192,56 @@ def split_region(k, rgb):
         keep |= (px - cx) ** 2 + (py - cy) ** 2 <= (r + 1) ** 2
     clean = rgb.copy()
     manifest = []
-    # 1. peach slices: cut out, then fill the tea in behind them
-    for i, poly in enumerate(cfg['fruit']):
-        m = poly_mask(poly, px + 0.5, py + 0.5)
-        hole = feather(m, 3.0) > 0.02
+    # 0b. the mint sprig: its leaves, picked out by colour inside the outline
+    mint_al = np.zeros((h, w), np.float32)
+    if cfg.get('mint'):
+        m = poly_mask(cfg['mint'], px + 0.5, py + 0.5)
+        r_, g_, b_ = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+        leafy = np.clip((g_ - b_ - 22) / 22, 0, 1) * np.clip((95 - (r_ - g_)) / 30, 0, 1)
+        al = blur(np.repeat((leafy * m)[..., None] * 255, 3, axis=2), 0.6)[..., 0] / 255 * m
+        mint_al = al
+        manifest.append(save_part(k, 'mint', len(manifest), rgb, al * alpha))
+        # behind it: open air above the rim, and each row carried on from its left
+        hole = blur(np.repeat((al > 0.02)[..., None] * 255.0, 3, axis=2), 1.2)[..., 0] > 8
+        RIM = 216
         for y in range(h):
             xs = np.where(hole[y])[0]
             if not len(xs):
                 continue
-            a0, a1 = xs[0], xs[-1]
-            L = rgb[y, max(a0 - 3, 0):a0].mean(axis=0)
-            R = rgb[y, a1 + 1:a1 + 4].mean(axis=0)
-            t = np.linspace(0, 1, a1 - a0 + 1)[:, None]
-            clean[y, a0:a1 + 1] = L * (1 - t) + R * t
+            if py[y, 0] < RIM:
+                alpha[y, xs] = 0
+                continue
+            for run in np.split(xs, np.where(np.diff(xs) > 1)[0] + 1):
+                a0, a1 = run[0], run[-1]
+                # the row's usual look just left of the sprig (one stray pixel would streak)
+                lo = max(a0 - 20, 0)
+                clean[y, a0:a1 + 1] = np.median(rgb[y, lo:a0], axis=0)
+                alpha[y, a0:a1 + 1] = np.median(alpha[y, lo:a0])
+    # 0. rim garnish: saved as it is, drawn over the drink later
+    for i, (shape, spec) in enumerate(cfg.get('garnish', [])):
+        if shape == 'circle':
+            gx, gy, r = spec
+            m = (px + 0.5 - gx) ** 2 + (py + 0.5 - gy) ** 2 <= r * r
+        else:
+            m = poly_mask(spec, px + 0.5, py + 0.5)
+        keep |= feather(m, 1.5) > 0.02  # the ice band leaves it alone
+        # where a mint leaf lay over it, the garnish simply ends
+        g_al = feather(m, 0.6) * alpha * np.clip(1 - mint_al * 1.6, 0, 1)
+        manifest.append(save_part(k, 'garnish', i, rgb, g_al))
+    # 1. peach slices: cut out, then fill the tea in behind them
+    for i, poly in enumerate(cfg['fruit']):
+        m = poly_mask(poly, px + 0.5, py + 0.5)
+        hole = feather(m, 1.0) > 0.02
+        # the tea's own colour on each row (not the ice, nor the bright wall highlight)
+        inner = (px > 815) & (px < 900)
+        dark = rgb.min(axis=2) < 90
+        rng = np.random.default_rng(11 + i)
+        for y in range(h):
+            if not hole[y].any():
+                continue
+            pick = inner[y] & dark[y] & ~hole[y]
+            col = np.median(rgb[y, pick], axis=0) if pick.sum() > 4 else clean[y - 1, hole[y]].mean(axis=0)
+            clean[y, hole[y]] = col + rng.normal(0, 2.0, (hole[y].sum(), 3))
         sm = sum(np.roll(clean, d, axis=0) for d in range(-3, 4)) / 7
         clean[hole] = sm[hole]
         al = feather(m, 0.8)
@@ -208,10 +265,10 @@ def split_region(k, rgb):
     return clean
 
 
-def split_parts(k, rgb):
+def split_parts(k, rgb, alpha):
     cfg = PARTS[k]
     if cfg['mode'] == 'region':
-        return split_region(k, rgb)
+        return split_region(k, rgb, alpha)
     h, w = rgb.shape[:2]
     yy, xx = np.mgrid[0:h, 0:w]
     px, py = xx + GX0, yy + GY0
@@ -317,21 +374,22 @@ for k, _, _ in DRINKS:
     alpha[:150] = 0
     region = (slice(GY0, GY1), slice(GX0, GX1))
     rgb = a[region].copy()
-    if k in PARTS:  # lift the ice / peaches out so they can move on their own
-        rgb = split_parts(k, rgb)
-    rgba = np.dstack([rgb, alpha[region] * 255])
+    al = alpha[region].copy()
+    if k in PARTS:  # lift the ice / peaches / mint out so they can move on their own
+        rgb = split_parts(k, rgb, al)
+    rgba = np.dstack([rgb, al * 255])
     Image.fromarray(np.clip(rgba, 0, 255).astype(np.uint8), 'RGBA').save(OUT(f'glass-{k}.png'), optimize=True)
 with open(OUT('parts.json'), 'w') as fh:
     json.dump(parts_manifest, fh, indent=1)
 
-# topping icons: cut from the tiles (5 x 2 grid)
-TILE_X = [392, 486, 580, 674, 768]
-TILE_Y = [648, 744]
-TS = 76
+# topping icons: cut from the tiles of the mockup (5 x 2 grid, in the mockup's order);
+# whipped cream is no longer a topping, so its icon is not saved
 TOPPINGS = ['cherry', 'cream', 'chocolate', 'icecream', 'berries',
             'orange', 'mint', 'flower', 'cinnamon', 'sparkles']
 src = shots['lemon']
 for i, tid in enumerate(TOPPINGS):
+    if tid == 'cream':
+        continue
     x, y = TILE_X[i % 5], TILE_Y[i // 5]
     t = src[y:y + TS, x:x + TS].copy()
     # tile background colour, sampled away from the icon and the frame
@@ -350,6 +408,20 @@ for i, tid in enumerate(TOPPINGS):
 hl = shots['lemon'][176:246, 26:302].copy()
 erase(hl, 13, 10, 262, 60, 20, side='right')
 save(hl, OUT('sel-drink.webp'))
+# the drink icons on their own, drawn over the highlight: with lighten alone
+# the dark parts of a glass (the wine, the bottom of the tea) would vanish
+ROW_TOP = [176, 237, 298, 359, 421, 481]
+IX0, IX1 = 30, 94
+for i, (k, _, _) in enumerate(DRINKS):
+    y0 = ROW_TOP[i] + 1
+    t = bg[y0:y0 + 68, IX0:IX1].copy()
+    ring = np.concatenate([t[:, :3].reshape(-1, 3), t[:, -3:].reshape(-1, 3), t[:2].reshape(-1, 3), t[-2:].reshape(-1, 3)])
+    base = np.median(ring, axis=0)
+    d = np.abs(t - base).max(axis=2)
+    alpha = np.clip((d - 10) / 30, 0, 1)
+    a3 = np.maximum(alpha[..., None], 1e-3)
+    col = np.clip((t - base * (1 - a3)) / a3, 0, 255)
+    Image.fromarray(np.dstack([col, alpha * 255]).astype(np.uint8), 'RGBA').save(OUT(f'icon-{k}.png'), optimize=True)
 # selected timer box (live label goes on top)
 tb = shots['lemon'][288:362, 1398:1610].copy()
 erase(tb, 60, 14, 160, 58, 21)

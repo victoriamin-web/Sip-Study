@@ -11,16 +11,19 @@ const SPRITE = { x: 700, y: 140 }; // where the glass images were cut from
 // garnish areas that must never be erased.
 export const GLASSES = {
   lemon: {
-    cx: 855, flat: true, full: 262, base: 498, fizz: 1,
+    cx: 855, flat: true, full: 266, base: 498, fizz: 1,
     profile: [[232, 61], [476, 54]],
-    keep: [[920, 233, 58]], surface: '#ffe58a', deep: '#f2a51f',
+    keep: [], // the lemon wheel is drawn over the drink (parts.json)
+    surface: '#ffe58a', deep: '#f2a51f',
     cherry: { x: 790, y: 224, rot: -20 },
     right: { behind: true, cinnamon: [994, 186, 60, -18], orange: [988, 232, 64, 18], mint: [866, 200, 48, -12], flower: [958, 168, 38, 0] },
   },
   peach: {
     cx: 855, flat: true, full: 266, base: 498, fizz: 0.4,
     profile: [[232, 61], [476, 54]],
-    keep: [[902, 214, 50], [840, 232, 34]], surface: '#f8a860', deep: '#b95420',
+    keep: [], // the peach wedge is drawn over the drink, the mint sinks (parts.json)
+    mintInDrink: true, // the mint topping goes into the tea with the sprig already there
+    surface: '#f8a860', deep: '#b95420',
     cherry: { x: 788, y: 226, rot: -20 },
     right: { behind: true, cinnamon: [942, 180, 64, -8], orange: [984, 236, 64, 18], mint: [872, 198, 46, 10], flower: [964, 182, 38, 0] },
   },
@@ -57,7 +60,7 @@ export const GLASSES = {
   },
 };
 
-const TOPPING_IDS = ['cherry', 'cream', 'chocolate', 'icecream', 'berries', 'orange', 'mint', 'flower', 'cinnamon', 'sparkles'];
+const TOPPING_IDS = ['cherry', 'chocolate', 'icecream', 'berries', 'orange', 'mint', 'flower', 'cinnamon', 'sparkles'];
 const RIGHT_ORDER = ['cinnamon', 'orange', 'mint', 'flower']; // back to front
 
 function loadImage(src) {
@@ -137,6 +140,9 @@ export class Bar {
     this._drain(L, g, surfY, t, f); // the surface always sways, even when full
     this._parts(L, g, surfY, t, f);
     if (g.fizz) this._bubbles(L, g, surfY, t);
+    for (const p of this.parts?.[this.drinkId] || []) { // rim garnish painted in the art
+      if (p.kind === 'garnish') L.drawImage(p.img, p.x - ORIGIN.x, p.y - ORIGIN.y);
+    }
     this._toppings(L, g, surfY, t, f);
 
     const ctx = this.ctx;
@@ -146,45 +152,91 @@ export class Bar {
     ctx.drawImage(this.layer, 0, 0);
   }
 
-  // Ice rides the surface and melts away; peach slices sink with the drink
-  // and slump at the bottom when it is finished.
+  // Ice rides the surface and melts away; peach slices and the mint sprig sink
+  // with the drink and settle at the bottom when it is finished. All of it is
+  // drawn on whole pixels without smoothing, so it stays as crisp as the art,
+  // and lines up exactly with the art when the drink is full.
   _parts(L, g, surfY, t, f) {
-    const list = this.parts?.[this.drinkId];
-    if (!list) return;
+    const list = this.parts?.[this.drinkId] || [];
     const ox = ORIGIN.x, oy = ORIGIN.y;
+    const drop = surfY - (g.full + 1);           // how far the surface has come down
+    const still = Math.min(1, (1 - f) / 0.08);   // no bobbing while it matches the art
+    L.save();
+    L.imageSmoothingEnabled = false;
+    // 1. ice, under everything else in the drink
     L.save();
     L.clip(g.inside);
-    let fruit = 0;
     for (const p of list) {
-      if (p.kind === 'ice') {
-        const a = Math.min(1, f / 0.12);
-        if (a <= 0) continue;
-        const fit = Math.min(1, hwAt(g, surfY) / hwAt(g, g.full));
-        const s = (0.45 + 0.55 * f) * fit;
-        const bob = Math.sin(t * 0.8) * 1.2;
-        L.globalAlpha = a;
-        L.drawImage(p.img, g.cx + (p.x - g.cx) * s - ox, surfY + bob + (p.y - g.full) * s - oy, p.w * s, p.h * s);
-        L.globalAlpha = 1;
-      } else if (p.kind === 'peach') {
-        const i = fruit++;
-        const ocx = p.x + p.w / 2, ocy = p.y + p.h / 2;
-        // lying on its side at the bottom: the big slice tips over, the small one rolls
-        const rot = (i ? 38 : 70) * Math.PI / 180;
-        const halfH = (p.w * Math.abs(Math.sin(rot)) + p.h * Math.abs(Math.cos(rot))) / 2 * 0.86;
-        const restCy = g.bottom - halfH * 0.62;
-        const restCx = g.cx + (i ? 12 : -26);
-        const yc = Math.min(Math.max(ocy, surfY + p.h * 0.5 + 3), restCy);
-        const k = restCy > ocy ? Math.min(1, Math.max(0, (yc - ocy) / (restCy - ocy))) : 1;
-        const e = smoothstep(0.55, 1, k);
-        const x = ocx + (restCx - ocx) * e + Math.sin(t * 0.6 + i * 2) * 1.2 * (1 - e);
-        L.save();
-        L.translate(x - ox, yc - oy);
-        L.rotate(rot * e);
-        L.scale(1, 1 - 0.14 * e);
-        L.drawImage(p.img, -p.w / 2, -p.h / 2);
-        L.restore();
-      }
+      if (p.kind !== 'ice') continue;
+      const a = Math.min(1, f / 0.12);
+      if (a <= 0) continue;
+      const fit = Math.min(1, hwAt(g, surfY) / hwAt(g, g.full));
+      const s = (0.45 + 0.55 * f) * fit;
+      const bob = Math.round(Math.sin(t * 0.8) * 1.2 * still);
+      L.globalAlpha = a;
+      L.drawImage(p.img, Math.round(g.cx + (p.x - g.cx) * s - ox), Math.round(surfY - 1 + bob + (p.y - g.full) * s - oy),
+        Math.round(p.w * s), Math.round(p.h * s));
+      L.globalAlpha = 1;
     }
+    L.restore();
+    // 2. peach slices
+    let fruit = 0;
+    L.save();
+    L.clip(g.inside);
+    for (const p of list) {
+      if (p.kind !== 'peach') continue;
+      const i = fruit++;
+      const ocx = p.x + p.w / 2, ocy = p.y + p.h / 2;
+      // lying on its side at the bottom: the big slice tips over, the small one rolls
+      const rot = (i ? 38 : 70) * Math.PI / 180;
+      const halfH = (p.w * Math.abs(Math.sin(rot)) + p.h * Math.abs(Math.cos(rot))) / 2 * 0.86;
+      const restCy = g.bottom - halfH * 0.62;
+      const restCx = g.cx + (i ? 12 : -26);
+      const yc = Math.min(Math.max(ocy, surfY + p.h * 0.5 + 3), restCy);
+      const k = restCy > ocy ? Math.min(1, Math.max(0, (yc - ocy) / (restCy - ocy))) : 1;
+      const e = smoothstep(0.55, 1, k);
+      const x = ocx + (restCx - ocx) * e + Math.sin(t * 0.6 + i * 2) * 1.2 * (1 - e) * still;
+      if (e === 0) { // upright: plain copy at whole pixels
+        L.drawImage(p.img, Math.round(x - p.w / 2 - ox), Math.round(yc - p.h / 2 - oy));
+        continue;
+      }
+      L.save();
+      L.translate(Math.round(x - ox), Math.round(yc - oy));
+      L.rotate(rot * e);
+      L.scale(1, 1 - 0.14 * e);
+      L.drawImage(p.img, -Math.round(p.w / 2), -Math.round(p.h / 2));
+      L.restore();
+    }
+    L.restore();
+    // 3. mint: the sprig in the art, plus the mint topping when it goes in the drink
+    for (const p of list) {
+      if (p.kind === 'mint') this._sinkMint(L, g, p.img, p.x, p.y, p.w, p.h, drop, t, 0);
+    }
+    if (g.mintInDrink && this.toppings.includes('mint')) {
+      const tr = this.trimmed.mint, w = 50, h = Math.round(w * tr.h / tr.w);
+      this._sinkMint(L, g, tr.img, g.cx + 4, g.full - h + 10, w, h, drop, t, 1);
+    }
+    L.restore();
+  }
+
+  // A mint sprig floating on the drink: it goes down with the surface and
+  // ends up lying on the bottom of the glass.
+  _sinkMint(L, g, img, x, y, w, h, drop, t, i) {
+    const ox = ORIGIN.x, oy = ORIGIN.y;
+    const restY = g.bottom - h * 0.78 - i * 4;       // top of the sprig when it lies at the bottom
+    // it stood on the ice above the tea; once the tea goes down it settles onto the surface
+    const gap = Math.max(0, g.full + 2 - (y + h));
+    const yy = Math.min(y + Math.max(0, drop) + gap * Math.min(1, Math.max(0, drop) / 24), restY);
+    const k = restY > y ? Math.min(1, Math.max(0, (yy - y) / (restY - y))) : 1;
+    const e = smoothstep(0.7, 1, k);                  // tips over in the last stretch
+    const restX = g.cx + (i ? 18 : -14) - w / 2;
+    const xx = x + (restX - x) * e + (drop > 0 ? Math.sin(t * 0.7 + i) * 1.2 * (1 - e) : 0);
+    if (e === 0) { L.drawImage(img, Math.round(xx - ox), Math.round(yy - oy), w, h); return; }
+    L.save();
+    L.translate(Math.round(xx + w / 2 - ox), Math.round(yy + h / 2 - oy));
+    L.rotate((i ? 0.5 : -0.35) * e);
+    L.scale(1, 1 - 0.2 * e);
+    L.drawImage(img, -Math.round(w / 2), -Math.round(h / 2), w, h);
     L.restore();
   }
 
@@ -193,14 +245,13 @@ export class Bar {
     const ox = ORIGIN.x, oy = ORIGIN.y;
     const top = g.profile[0][0];
     // cut a hair below the art's own surface so the sway never shows a gap
-    const surfY = level + (g.flat ? 3 : 1);
+    const surfY = level + 1;
     // the drink empties right up to the glass walls found in the art
     const wl = (y) => wallX(g, y, -1), wr = (y) => wallX(g, y, 1);
     const sx = (wl(surfY) + wr(surfY)) / 2, hwS = (wr(surfY) - wl(surfY)) / 2;
-    const ry = g.flat ? 0 : Math.max(1.5, hwS * 0.13) * (1 + 0.05 * Math.sin(t * 1.1));
-    // a slow, gentle tilt plus small ripples
-    const tilt = g.flat ? 1.7 * Math.sin(t * 0.9) + 0.5 * Math.sin(t * 1.9 + 1)
-                        : Math.min(2.5, hwS * 0.035) * Math.sin(t * 0.9);
+    // the surface is an oval seen from just above, gently tilting
+    const ry = Math.max(1.5, hwS * 0.13) * (1 + 0.05 * Math.sin(t * 1.1));
+    const tilt = Math.min(2.5, hwS * 0.035) * Math.sin(t * 0.9);
 
     const path = new Path2D();
     const steps = [];
@@ -212,13 +263,8 @@ export class Bar {
     const surfPts = [];
     for (let i = 0; i <= n; i++) {
       const x = sx - hwS + (2 * hwS * i) / n;
-      let y;
       const u = (x - sx) / hwS;
-      if (g.flat) {
-        y = surfY + Math.round(tilt * u + 0.7 * Math.sin(x * 0.11 + t * 1.7) + 0.4 * Math.sin(x * 0.047 - t * 1.1));
-      } else {
-        y = surfY - ry * Math.sqrt(Math.max(0, 1 - u * u)) + tilt * u;
-      }
+      const y = surfY - ry * Math.sqrt(Math.max(0, 1 - u * u)) + tilt * u;
       surfPts.push([x, y]);
       path.lineTo(x - ox, y - oy);
     }
@@ -262,16 +308,9 @@ export class Bar {
     // the surface itself, fading out with the last sip
     L.save();
     const last = smoothstep(0, 0.02, f);
-    if (g.flat) {
-      L.fillStyle = g.surface;
-      for (let i = 0; i < surfPts.length - 1; i++) {
-        const [x, y] = surfPts[i];
-        const w = surfPts[i + 1][0] - x + 0.5;
-        L.globalAlpha = 0.85 * last; L.fillRect(x - ox, y - oy, w, 3);
-        L.globalAlpha = 0.55 * last; L.fillStyle = '#fffbe8'; L.fillRect(x - ox, y - oy, w, 1);
-        L.fillStyle = g.surface;
-      }
-    } else {
+    // straight glasses show only the painted surface when full; ours fades in as it drops
+    const shown = Math.min(1, (1 - f) / 0.06);
+    {
       // the surface ellipse, sheared by the tilt
       L.translate(sx - ox, surfY - oy);
       L.transform(1, tilt / hwS, 0, 1, 0, 0);
@@ -281,9 +320,9 @@ export class Bar {
       const grd = L.createLinearGradient(0, -ry, 0, ry);
       grd.addColorStop(0, g.surface); grd.addColorStop(1, g.deep);
       // when full, let the painted surface show through
-      L.globalAlpha = (0.3 + 0.45 * Math.min(1, (1 - f) / 0.06)) * last;
+      L.globalAlpha = ((g.flat ? 0 : 0.3) + 0.45 * shown) * last;
       L.fillStyle = grd; L.fill();
-      L.globalAlpha = 0.8 * last; L.strokeStyle = '#fff2dc'; L.lineWidth = 1.5;
+      L.globalAlpha = 0.8 * last * (g.flat ? shown : 1); L.strokeStyle = '#fff2dc'; L.lineWidth = 1.5;
       L.beginPath();
       L.ellipse(0, 0, hwS - 1, ry - 0.5, 0, Math.PI * 1.08, Math.PI * 1.92);
       L.stroke();
@@ -330,34 +369,27 @@ export class Bar {
       L.imageSmoothingEnabled = true;
     };
 
-    // Ice cream, then whipped cream, then chocolate: each sits on the one
-    // below; the bottom one covers the surface from wall to wall.
-    // Ice cream melts over the last part of the drink: the scoop slumps into
-    // a creamy pool that thins out and is gone by the last sip.
+    // Ice cream covers the surface from wall to wall; chocolate and berries sit on it.
+    // It melts over the last part of the drink: the scoop slumps into a creamy
+    // pool that thins out and is gone by the last sip.
     let below = null; // { y, h, w, full } of the layer underneath; full = its unmelted height
-    for (const id of ['icecream', 'cream']) {
-      if (!sel.includes(id)) continue;
-      const tr = this.trimmed[id];
-      const w = below ? below.w * 0.72 : hwS * 2 + 4;
-      const full = Math.min(w * tr.h / tr.w, below ? below.full * 0.62 : 24 + w * 0.24);
-      const base = below ? below.y + below.h * 0.3 : surfY + sink;
-      if (id === 'icecream') {
-        const solid = smoothstep(0.03, 0.3, f);  // 1 = whole scoop, 0 = fully slumped
-        const left = smoothstep(0, 0.08, f);     // what's left of the melt at the very end
-        const h = full * (0.12 + 0.88 * solid) * left;
-        this._meltPool(L, g, tr, base, w, solid, left);
-        const lift = Math.round(h * 0.4 * solid); // extra height for a rounder top; flattens as it melts
-        if (h > 0.5) {
-          const sw = w * (1 + 0.06 * (1 - solid));
-          L.globalAlpha = left;
-          L.drawImage(this._roundTop(tr, sw, h, lift), Math.round(g.cx - sw / 2 - ox), Math.round(base - h - lift - oy));
-          L.globalAlpha = 1;
-        }
-        below = { y: base - h - lift, h: h + lift, w, full };
-      } else {
-        draw(id, g.cx, base - full, w, full);
-        below = { y: base - full, h: full, w, full };
+    if (sel.includes('icecream')) {
+      const tr = this.trimmed.icecream;
+      const w = hwS * 2 + 4;
+      const full = Math.min(w * tr.h / tr.w, 24 + w * 0.24);
+      const base = surfY + sink;
+      const solid = smoothstep(0.03, 0.3, f);  // 1 = whole scoop, 0 = fully slumped
+      const left = smoothstep(0, 0.08, f);     // what's left of the melt at the very end
+      const h = full * (0.12 + 0.88 * solid) * left;
+      this._meltPool(L, g, tr, base, w, solid, left);
+      const lift = Math.round(h * 0.4 * solid); // extra height for a rounder top; flattens as it melts
+      if (h > 0.5) {
+        const sw = w * (1 + 0.06 * (1 - solid));
+        L.globalAlpha = left;
+        L.drawImage(this._roundTop(tr, sw, h, lift), Math.round(g.cx - sw / 2 - ox), Math.round(base - h - lift - oy));
+        L.globalAlpha = 1;
       }
+      below = { y: base - h - lift, h: h + lift, w, full };
     }
     if (sel.includes('chocolate')) {
       const tr = this.trimmed.chocolate;
@@ -464,6 +496,7 @@ export class Bar {
   _rightGarnish(L, g, front) {
     for (const id of RIGHT_ORDER) {
       if (!this.toppings.includes(id)) continue;
+      if (id === 'mint' && g.mintInDrink) continue;
       const [x, y, w, rot, place] = g.right[id];
       const isFront = place === 'front' || !g.right.behind;
       if (isFront !== front) continue;

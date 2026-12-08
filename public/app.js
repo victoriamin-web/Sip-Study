@@ -79,7 +79,7 @@ function build() {
     b.className = 'tile'; b.type = 'button'; b.dataset.id = t.id;
     b.style.left = TILE_X[i % 5] + 'px'; b.style.top = TILE_Y[Math.floor(i / 5)] + 'px';
     b.title = t.name;
-    b.innerHTML = `<span class="sr-only">${t.name}</span>`;
+    b.innerHTML = `<img class="ico" src="/img/top-${t.id}.png" alt=""><span class="sr-only">${t.name}</span>`;
     b.addEventListener('click', () => toggleTopping(t));
     tops.append(b);
   });
@@ -117,6 +117,18 @@ function build() {
 }
 
 // ------------------------------------------------------------ render --
+// The selected drink's icon sits over the highlight. When the highlight slides
+// to another row, the icon fades out and comes back once it has arrived.
+function placeIcon(id, top) {
+  const ico = $('selIcon');
+  if (ico.dataset.id === id) return;
+  const first = !ico.dataset.id;
+  ico.dataset.id = id;
+  ico.style.transition = 'none'; ico.style.opacity = first ? '1' : '0';
+  ico.src = `/img/icon-${id}.png`; ico.style.top = (top + 1) + 'px';
+  if (!first) setTimeout(() => { ico.style.transition = ''; ico.style.opacity = '1'; }, 230);
+}
+
 function render() {
   if (!S.me) return;
   const p = prefs(), a = active();
@@ -135,7 +147,11 @@ function render() {
     if (locked && !price) { b.insertAdjacentHTML('beforeend', `<span class="price">${LOCK}${fmtInt(d.price)}</span>`); }
     if (!locked && price) price.remove();
     b.title = locked ? `${d.name}: unlock for ${d.price} coins` : d.name;
-    if (on) $('selDrink').style.top = (Math.round((DRINK_ROWS[i][0] + DRINK_ROWS[i][1]) / 2) - 35) + 'px';
+    if (on) {
+      const top = Math.round((DRINK_ROWS[i][0] + DRINK_ROWS[i][1]) / 2) - 35;
+      $('selDrink').style.top = top + 'px';
+      placeIcon(d.id, top);
+    }
   });
   const drink = byId(DRINKS, drinkId);
   $('drinkName').textContent = drink.name;

@@ -35,11 +35,10 @@ export const DRINKS = [
   ] },
 ];
 
-// Order matches the 5 x 2 grid on the page.
+// Order matches the grid on the page (5 on top, 4 below).
 // layer: 'rim' hangs on the rim, 'float' rides the surface, 'air' sparkles around the glass.
 export const TOPPINGS = [
   { id: 'cherry',    name: 'Cherry',             price: 0,   layer: 'rim' },
-  { id: 'cream',     name: 'Whipped cream',      price: 0,   layer: 'float' },
   { id: 'chocolate', name: 'Chocolate shavings', price: 80,  layer: 'float' },
   { id: 'icecream',  name: 'Vanilla ice cream',  price: 260, layer: 'float' },
   { id: 'berries',   name: 'Berries',            price: 120, layer: 'rim' },

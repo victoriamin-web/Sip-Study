@@ -1,154 +1,66 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sip & Study</title>
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <title>Sip &amp; Study</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/eb-garamond-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/eb-garamond-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <div class="app" id="app" hidden>
-    <!-- ============================== LEFT: drinks menu ============== -->
-    <aside class="sidebar">
-      <div class="brand">
-        <h1>Sip <span>&amp;</span> Study</h1>
-        <p>Illustrated drinks you sip, slowly, while you study.</p>
-      </div>
-      <nav id="drinkList" class="drink-list" aria-label="Drinks"></nav>
-      <div class="account">
-        <span class="who">signed in as <b id="username"></b></span>
-        <button id="logoutBtn" class="link-btn">Log out</button>
-      </div>
-    </aside>
+  <main class="stage" id="stage" style="width:1670px;height:942px" aria-busy="true">
+    <h1 class="sr-only">Sip &amp; Study</h1>
 
-    <!-- ============================== CENTRE + RIGHT ================= -->
-    <main class="bench">
-      <section class="centre">
-        <header class="head">
-          <div class="info">
-            <div class="fig-title"><span id="figNo">Fig. 01</span> — <span id="drinkName">Matcha Latte</span></div>
-            <div class="kicker">ON THE MENU</div>
-            <p id="drinkBlurb" class="blurb"></p>
-            <dl class="facts">
-              <div><dt>Caffeine</dt><dd id="drinkCaff"></dd></div>
-              <div><dt>Good for</dt><dd id="drinkPairs"></dd></div>
-            </dl>
-          </div>
-          <div class="readout">
-            <div class="r-label">COINS</div>
-            <div class="r-coins"><span class="coin"></span><span id="coins">0</span></div>
-            <div class="r-label">TIME LEFT</div>
-            <div class="r-time" id="timeLeft">1:00:00</div>
-            <div class="r-label">STATUS</div>
-            <div class="r-status" id="status">READY</div>
-          </div>
-        </header>
+    <!-- Drinks (names and icons are part of the background art) -->
+    <nav class="drinks" aria-label="Drinks">
+      <img class="sel-drink" id="selDrink" src="/img/sel-drink.webp" alt="" aria-hidden="true">
+      <div id="drinkList"></div>
+    </nav>
+    <button class="logout" id="logout" type="button">Log out</button>
 
-        <div class="stage">
-          <svg id="scene" role="img" aria-label="Your drink"></svg>
-        </div>
+    <!-- Centre: the drink on the bar -->
+    <h2 class="drink-name"><span id="drinkName">Lemon Sparkle</span><svg class="spark" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5c.6 4.6 2.6 7.4 8 8.5-5.4 1.1-7.4 3.9-8 8.5-.6-4.6-2.6-7.4-8-8.5 5.4-1.1 7.4-3.9 8-8.5z"/></svg></h2>
+    <p class="sr-only" id="poem"></p>
+    <div class="pill" aria-label="Coins and time">
+      <span class="coins" id="coins" title="Coins">0</span>
+      <span class="clock" id="clock" title="Study time">00:00:00</span>
+    </div>
+    <canvas class="bar" id="bar" aria-hidden="true"></canvas>
+    <div class="candle-glow" aria-hidden="true"></div>
+    <p class="toast" id="toast" role="status" aria-live="polite"></p>
 
-        <section class="block">
-          <div class="block-head"><h3>CUP</h3><span class="hint">tap a lock to unlock with coins</span><label class="lbl-toggle">LABELS <button id="labelsBtn" class="pill small toggle">On</button></label></div>
-          <div id="cups" class="pills"></div>
-        </section>
+    <!-- Toppings (icons are part of the background art) -->
+    <div class="toppings" id="toppings" role="group" aria-label="Toppings"></div>
 
-        <section class="block">
-          <div class="block-head"><h3>TOPPINGS</h3><span class="hint" id="toppingHint">mix and match</span></div>
-          <div id="toppings" class="pills"></div>
-        </section>
+    <!-- BGM -->
+    <div class="bgm" id="bgm" role="radiogroup" aria-label="Background music">
+      <img class="radio-on" id="radioOn" src="/img/radio-on.webp" alt="" aria-hidden="true">
+      <span class="eq" id="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </div>
 
-        <section class="block">
-          <div class="block-head"><h3>STUDY SOUNDS</h3><span class="hint">click to play · click again to pause</span></div>
-          <div id="music" class="pills"></div>
-          <div class="sound-row">
-            <label class="vol"><span>VOLUME</span><input type="range" id="volume" min="0" max="1" step="0.01" class="slider"></label>
-            <button id="sfxBtn" class="pill small toggle">Effects</button>
-          </div>
-        </section>
+    <!-- Study timer -->
+    <div class="timer" id="timer" role="radiogroup" aria-label="Study time">
+      <span class="guide l" aria-hidden="true"></span><span class="guide r" aria-hidden="true"></span>
+      <img class="sel-time" id="selTime" src="/img/sel-time.webp" alt="" aria-hidden="true">
+    </div>
+    <button class="act start" id="startBtn" type="button"><span class="ico play" aria-hidden="true"></span>Start</button>
+    <button class="act pause" id="pauseBtn" type="button"><span class="ico bars" aria-hidden="true"></span><span id="pauseLabel">Pause</span></button>
+    <button class="act end" id="endBtn" type="button"><span class="ico stop" aria-hidden="true"></span>End</button>
+  </main>
 
-        <section class="below">
-          <div class="meet">
-            <h3>MEET THE DRINK</h3>
-            <p id="drinkLong"></p>
-            <div class="goal" id="goal"></div>
-          </div>
-          <div class="log">
-            <h3>STUDY LOG</h3>
-            <div class="stats">
-              <div><b id="statTime">0m</b><span>studied</span></div>
-              <div><b id="statSessions">0</b><span>drinks finished</span></div>
-              <div><b id="statStreak">0</b><span>day streak</span></div>
-              <div><b id="statCoins">0</b><span>coins earned</span></div>
-            </div>
-            <ol id="history" class="history"></ol>
-          </div>
-        </section>
-      </section>
-
-      <!-- ============================ RIGHT: time bar ================ -->
-      <aside class="timebar">
-        <div class="tb-label">STUDY TIME</div>
-        <div class="tb-value" id="tbValue">1h 00m</div>
-        <div class="tb-reward" id="tbReward">≈ 64 coins</div>
-        <div class="tb-track" id="tbTrack" role="slider" tabindex="0" aria-label="Study time" aria-valuemin="30" aria-valuemax="300">
-          <div class="tb-fill" id="tbFill"><div class="tb-wave"></div></div>
-          <div class="tb-ticks" id="tbTicks"></div>
-          <div class="tb-handle" id="tbHandle"><span></span></div>
-        </div>
-        <input id="task" class="task" maxlength="80" placeholder="what are you studying?" aria-label="What are you studying?">
-        <button id="startBtn" class="btn primary">Start sipping</button>
-        <div class="tb-actions" id="tbActions" hidden>
-          <button id="pauseBtn" class="btn">Pause</button>
-          <button id="quitBtn" class="btn ghost">Give up</button>
-        </div>
-      </aside>
-    </main>
-  </div>
-
-  <div class="loading" id="loading">brewing…</div>
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
-
-  <dialog id="buyDialog" class="modal">
+  <dialog id="dialog" class="dialog">
     <form method="dialog">
-      <div class="modal-kicker">UNLOCK</div>
-      <h2 id="buyTitle">Taro Latte</h2>
-      <p id="buyText"></p>
-      <div class="modal-actions">
-        <button value="cancel" class="btn ghost">Not yet</button>
-        <button value="ok" id="buyOk" class="btn primary">Unlock</button>
+      <h3 id="dlgTitle"></h3>
+      <p id="dlgText"></p>
+      <div class="dlg-actions">
+        <button value="cancel" id="dlgCancel" class="dlg-btn ghost">Not now</button>
+        <button value="ok" id="dlgOk" class="dlg-btn">OK</button>
       </div>
     </form>
   </dialog>
 
-  <dialog id="quitDialog" class="modal">
-    <form method="dialog">
-      <div class="modal-kicker">LEAVING EARLY?</div>
-      <h2>Pour it out?</h2>
-      <p id="quitText"></p>
-      <div class="modal-actions">
-        <button value="cancel" class="btn primary">Keep sipping</button>
-        <button value="ok" class="btn ghost">Give up</button>
-      </div>
-    </form>
-  </dialog>
-
-  <dialog id="doneDialog" class="modal done">
-    <form method="dialog">
-      <div class="coin-burst" id="coinBurst"></div>
-      <div class="modal-kicker" id="doneKicker">ALL GONE!</div>
-      <h2 id="doneTitle">+64 coins</h2>
-      <p id="doneText"></p>
-      <div class="modal-actions">
-        <button value="ok" class="btn primary">Brew another</button>
-      </div>
-    </form>
-  </dialog>
-
-  <script type="module" src="app.js"></script>
+  <script type="module" src="/app.js"></script>
 </body>
 </html>

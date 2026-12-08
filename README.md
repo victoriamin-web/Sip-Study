@@ -1,6 +1,8 @@
 # Sip & Study ☕
 
-A cosy, illustrated study café. Pick a drink, drag the timer to how long you want to study, press **Start sipping**, and the drink slowly empties while you work. Finish it to earn coins, then spend them on new drinks, toppings and cups.
+A cosy study bar. Pick a drink, choose how long you want to study (1–5 h), press **Start**, and the drink slowly empties while you work. Finish it to earn coins, then spend them on new drinks and toppings.
+
+![Main page](screenshots/main.png)
 
 ## Run it
 
@@ -29,12 +31,16 @@ npm run dev
 
 ## How it works
 
-- **Layout**: drinks menu on the left. The centre shows the drink, a short description (top left), coins, time left and status (top right), then cup, toppings and study sounds, plus an on/off switch for part labels. The vertical time bar on the right goes from 30 min to 5 h in 5-minute steps; drag it, or focus it and use the arrow keys.
-- **Sipping**: the liquid drains in real time. Its surface ripples and gently sloshes (more after each sip), ice bobs, whipped cream and other toppings ride down with the surface, a straw appears bent where it enters the liquid, and tapioca pearls get slurped near the end.
-- **Coins**: finishing a drink pays `coinsFor(minutes)`, with a bonus for longer sessions: 30m → 30, 1h → 64, 2h → 152, 5h → 480. Giving up early pays half rate for the minutes already sipped.
-- **Unlocks**: 13 drinks, 15 toppings and 4 cups. Two drinks, three toppings and two cups are free to start with; the rest cost 40–800 coins. A "Next treat" card shows how close you are to the next one.
-- **Sounds**: lo-fi, café jazz, classical piano, rain, café chatter, fireplace, white noise and brown noise. They are all generated live with the Web Audio API (no audio files) and keep playing in a background tab. UI sound effects can be turned off separately.
-- **Saving**: each user's coins, unlocks, preferences (drink, toppings, cup, labels, music, volume, timer), study history and **any drink in progress** are saved on the server. Log in from anywhere and carry on where you left off. A running timer keeps going while the tab is closed; a paused one stays paused.
+- **Design**: the page follows the mockups in `design/`. It is drawn at a fixed size (1670 × 942) and scaled to fit the window. The frames, headings, drink icons and topping icons come straight from the mockup art; everything that changes (drink name, coins, clock, selected states, buttons, the drink itself) is live on top.
+- **Log in / Sign up**: email and password (8+ characters). "Forgot your password?" explains that resets aren't available yet.
+- **Drinks**: Lemon Sparkle, Peach Iced Tea, Sunset Martini, Margharita, Pinna Colada and Red Wine. Each shows its own glass on the bar.
+- **Sipping**: the liquid drains by volume in real time (cone and bowl glasses drop faster near the top, like a real glass). The surface sways gently, fizzy drinks have rising bubbles, and floating toppings ride down with the surface.
+- **Toppings**: cherry, whipped cream, chocolate shavings, vanilla ice cream, berries, orange slice, mint, blossom, cinnamon sticks and sparkles. Click to add or remove; they appear on the drink.
+- **BGM**: Library Afternoon, Rain on the Window, Evening Piano, Distant City Lights and Starlit Study. All are generated live with the Web Audio API (no audio files) and keep playing in a background tab. Click a track to play it; click it again to stop.
+- **Study Timer**: 1 h to 5 h. The clock in the top pill shows the chosen time, then counts down while you study. **Pause** becomes **Resume**; **End** finishes early.
+- **Coins**: finishing pays `coinsFor(minutes)`: 1h → 64, 2h → 144, 3h → 240, 4h → 352, 5h → 480. Ending early pays half rate for the minutes already studied.
+- **Unlocks**: Lemon Sparkle, Peach Iced Tea, cherry and whipped cream are free. Locked items are dimmed with their price; click one to unlock it.
+- **Saving**: each user's coins, unlocks, choices (drink, toppings, music, timer) and **any drink in progress** are saved on the server. Log in from anywhere and carry on where you left off. A running timer keeps going while the tab is closed; a paused one stays paused.
 
 ## Security notes
 
@@ -46,11 +52,20 @@ npm run dev
 ## Files
 
 ```
-server.mjs          HTTP server, auth, API, persistence
-public/catalog.js   drinks, toppings, cups, prices, coin formula (shared by browser and server)
-public/scene.js     the illustrated SVG drink scene and its liquid animation
-public/audio.js     procedural music, ambience and sound effects
-public/app.js       main page logic
-public/login.*      sign-up / log-in page
-public/styles.css   styles
+server.mjs              HTTP server, auth, API, persistence
+public/catalog.js       drinks, toppings, music, prices, coin formula (shared by browser and server)
+public/bar.js           draws the drink: glass art, draining liquid, toppings, reflection
+public/audio.js         procedural music and sound effects
+public/app.js           main page logic
+public/login.*          log-in / sign-up page
+public/styles.css       main page styles
+public/fit.js           scales the fixed-size page to the window
+public/img/             art cut from the mockups (made by tools/build-assets.py)
+public/fonts/           EB Garamond (SIL Open Font License)
+design/                 the design mockups
+tools/build-assets.py   rebuilds public/img/ from design/ (needs Python, Pillow, numpy)
 ```
+
+## Changing the art
+
+The images in `public/img/` are made from the mockups in `design/`. To change the look, update a mockup (same size and layout) and run `python3 tools/build-assets.py`. If a mockup's layout moves, update the coordinates in that script, in `public/styles.css`/`public/app.js` (positions of rows, tiles and buttons) and in `public/bar.js` (each glass's inside shape).

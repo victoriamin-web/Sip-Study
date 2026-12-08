@@ -43,7 +43,7 @@ export const MIN_DURATION = 60;   // minutes
 export const MAX_DURATION = 300;  // minutes
 export const DURATION_STEP = 60;  // minutes: the timer offers 1 h ... 5 h
 
-// Longer sessions earn a bonus per minute: 1h -> 64, 2h -> 152, 3h -> 252, 5h -> 480.
+// Longer sessions earn a bonus per minute: 1h -> 64, 2h -> 144, 3h -> 240, 4h -> 352, 5h -> 480.
 export function coinsFor(minutes) {
   const m = Math.max(0, minutes);
   return Math.round(m * (1 + Math.max(0, m - 30) / 450));

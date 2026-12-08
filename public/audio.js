@@ -455,77 +455,57 @@ class RainTrack extends Track {
   }
 }
 
-class CafeTrack extends Track {
-  constructor(e) { super(e, { send: 0.3 }); }
+// ------------------------------------------------------- city lights --
+// The jazz trio, heard from across the street: a little muffled, with the
+// low hum of the city underneath.
+class CityTrack extends JazzTrack {
   setup() {
+    super.setup?.();
     const ctx = this.ctx;
-    this.voices = [[420, 0.9], [900, 1.2], [1700, 1.5]].map(([f, q]) => {
-      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
-      const g = ctx.createGain(); g.gain.value = 0.25;
-      bp.connect(g).connect(this.bus);
-      this.loop(this.e.noise.pink, bp);
-      return { g, bp, f };
-    });
-    const room = ctx.createBiquadFilter(); room.type = 'lowpass'; room.frequency.value = 300;
-    const rg = ctx.createGain(); rg.gain.value = 0.35;
-    room.connect(rg).connect(this.bus);
-    this.loop(this.e.noise.brown, room);
-  }
-  stepDur() { return 0.08; }
-  schedule(s, t) {
-    for (const v of this.voices) {
-      if (chance(0.35)) v.g.gain.setTargetAtTime(rand(0.08, 0.42), t, rand(0.05, 0.25));
-      if (chance(0.1)) v.bp.frequency.setTargetAtTime(v.f * rand(0.8, 1.25), t, 0.2);
-    }
-    if (chance(0.012)) { // spoon on porcelain
-      const f = rand(2600, 4200), pan = rand(-0.7, 0.7);
-      for (let k = 0; k < (chance(0.5) ? 2 : 1); k++) {
-        const tt = t + k * rand(0.09, 0.16);
-        const g = this.env(tt, 0.001, rand(0.015, 0.035), 0.35, this.panner(pan, this.bus));
-        this.osc('sine', f, tt, 0.4, g); this.osc('sine', f * 1.51, tt, 0.25, g);
-      }
-    }
-    if (chance(0.006)) this.noiseHit(t, { type: 'bandpass', freq: 1800, q: 2, dur: 0.07, gain: 0.05, pan: rand(-0.6, 0.6) });
-  }
-}
-
-class FireTrack extends Track {
-  constructor(e) { super(e, { send: 0.1 }); }
-  setup() {
-    const ctx = this.ctx;
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420;
-    this.rumble = ctx.createGain(); this.rumble.gain.value = 0.7;
-    lp.connect(this.rumble).connect(this.bus);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260;
+    const g = ctx.createGain(); g.gain.value = 0.22;
+    lp.connect(g).connect(this.out);
     this.loop(this.e.noise.brown, lp);
   }
-  stepDur() { return 0.05; }
+}
+
+// ---------------------------------------------------------- starlit --
+// Slow, warm pad chords with the odd high bell, like stars coming out.
+const STAR_CHORDS = [
+  [50, 57, 62, 66, 69], // D add9
+  [47, 54, 59, 62, 66], // Bm7
+  [43, 50, 55, 59, 64], // Gmaj7 add9
+  [45, 52, 57, 61, 64], // A6
+];
+const STAR_BELLS = [74, 76, 78, 81, 83, 86, 88];
+class StarlitTrack extends Track {
+  constructor(e) { super(e, { send: 0.75, lowpass: 2600 }); }
+  stepDur() { return 0.5; }
   schedule(s, t) {
-    if (s % 30 === 0) this.rumble.gain.setTargetAtTime(rand(0.45, 0.85), t, 0.8);
-    if (chance(0.3)) this.noiseHit(t + rand(0, 0.05), { freq: rand(1500, 5000), q: 1, dur: rand(0.004, 0.025), gain: rand(0.03, 0.18), pan: rand(-0.5, 0.5) });
-    if (chance(0.02)) this.noiseHit(t, { type: 'bandpass', freq: rand(300, 700), q: 1.5, dur: 0.08, gain: 0.25 });
+    if (s % 16 === 0) {
+      const ch = STAR_CHORDS[(s / 16) % STAR_CHORDS.length];
+      for (const n of ch) this.pad(t + rand(0, 0.2), n, 9);
+    }
+    if (chance(0.22)) {
+      const n = pick(STAR_BELLS), tt = t + rand(0, 0.4);
+      const g = this.env(tt, 0.004, rand(0.025, 0.05), 3.2, this.panner(rand(-0.7, 0.7), this.bus));
+      this.osc('sine', midi(n), tt, 3.3, g);
+      const g2 = this.env(tt, 0.004, 0.012, 1.2, g);
+      this.osc('sine', midi(n) * 2.76, tt, 1.3, g2);
+    }
   }
-}
-
-class WhiteTrack extends Track {
-  constructor(e) { super(e, { send: 0 }); }
-  setup() {
-    const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 9000;
-    const g = this.ctx.createGain(); g.gain.value = 0.16;
-    lp.connect(g).connect(this.bus);
-    this.loop(this.e.noise.white, lp);
-  }
-}
-
-class BrownTrack extends Track {
-  constructor(e) { super(e, { send: 0 }); }
-  setup() {
-    const g = this.ctx.createGain(); g.gain.value = 0.55;
+  pad(t, note, dur) {
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.03, t + 2.5);
+    g.gain.setValueAtTime(0.03, t + dur - 3);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     g.connect(this.bus);
-    this.loop(this.e.noise.brown, g);
+    this.osc('sine', midi(note), t, dur, g, -6);
+    this.osc('triangle', midi(note), t, dur, g, 6);
   }
 }
 
 const TRACKS = {
-  lofi: LofiTrack, jazz: JazzTrack, classical: ClassicalTrack,
-  rain: RainTrack, cafe: CafeTrack, fire: FireTrack, white: WhiteTrack, brown: BrownTrack,
+  library: LofiTrack, rain: RainTrack, piano: ClassicalTrack, city: CityTrack, starlit: StarlitTrack,
 };

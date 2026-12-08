@@ -13,36 +13,42 @@ const GLASSES = {
     cx: 855, flat: true, full: 262, base: 498, fizz: 1,
     profile: [[232, 61], [476, 54]],
     keep: [[920, 233, 58]], surface: '#ffe58a', deep: '#f2a51f',
+    cherry: { x: 790, y: 224, rot: -20 },
     slots: [[806, 214], [840, 208], [780, 226]],
   },
   peach: {
     cx: 855, flat: true, full: 266, base: 498, fizz: 0.4,
     profile: [[232, 61], [476, 54]],
     keep: [[902, 214, 50], [840, 232, 34]], surface: '#f8a860', deep: '#b95420',
+    cherry: { x: 788, y: 226, rot: -20 },
     slots: [[790, 220], [770, 234], [812, 210]],
   },
   martini: {
     cx: 876, flat: false, full: 237, base: 515, fizz: 0,
     profile: [[220, 108], [358, 3]],
     keep: [[783, 196, 32], [772, 168, 16]], surface: '#ffbd7a', deep: '#e0662a',
+    cherry: { x: 814, y: 184, rot: 14, behind: true }, // next to the cherry already in the art
     slots: [[962, 200], [928, 197], [990, 212]],
   },
   margarita: {
     cx: 845, flat: false, full: 240, base: 515, fizz: 0.3,
     profile: [[228, 100], [250, 98], [270, 92], [285, 82], [298, 64], [306, 50], [315, 45], [335, 40], [350, 29], [360, 12], [364, 2]],
     keep: [[937, 222, 43]], surface: '#f6f0a8', deep: '#d0c45a',
+    cherry: { x: 742, y: 225, rot: -20 },
     slots: [[762, 210], [792, 204], [738, 222]],
   },
   pinacolada: {
     cx: 842, flat: false, full: 228, base: 515, fizz: 0,
     profile: [[219, 56], [245, 50], [268, 48], [300, 57], [330, 65], [350, 60], [370, 45], [388, 28], [400, 13], [406, 2]],
     keep: [[838, 204, 22], [822, 172, 20], [898, 190, 48]], surface: '#fff4dc', deep: '#eecb8a',
+    cherry: { x: 814, y: 200, rot: -16, behind: true }, // next to the cherry already in the art
     slots: [[795, 208], [772, 222], [866, 200]],
   },
   wine: {
     cx: 856, flat: false, full: 277, base: 515, fizz: 0,
     profile: [[202, 52], [230, 66], [260, 74], [280, 76], [300, 72], [320, 64], [340, 52], [352, 36], [360, 18], [364, 2]],
     keep: [], surface: '#b8343f', deep: '#5c0714',
+    cherry: { x: 804, y: 197, rot: -20 },
     slots: [[820, 186], [800, 198], [892, 184]],
   },
 };
@@ -88,6 +94,8 @@ export class Bar {
     for (const id of TOPPING_IDS) jobs.push([`top-${id}`, `/img/top-${id}.png`]);
     await Promise.all(jobs.map(async ([k, src]) => { this.images[k] = await loadImage(src); }));
     for (const g of Object.values(GLASSES)) g.table = volumeTable(g);
+    this.trimmed = {};
+    for (const id of TOPPING_IDS) this.trimmed[id] = trim(this.images[`top-${id}`]);
   }
 
   set({ drinkId, toppings, level, moving }) {
@@ -105,6 +113,8 @@ export class Bar {
     const f = this.shownLevel;
     const L = this.layer.getContext('2d');
     L.clearRect(0, 0, CW, CH);
+    // a cherry tucked behind the one already in the art goes under the glass
+    if (g.cherry.behind && this.toppings.includes('cherry')) this._cherry(L, g);
     L.drawImage(this.images[`glass-${this.drinkId}`], 0, 0);
 
     const surfY = surfaceAt(g, f);
@@ -223,28 +233,32 @@ export class Bar {
     // floaters ride the surface
     const floats = FLOAT_ORDER.filter(id => sel.includes(id));
     const hwS = Math.max(14, hwAt(g, surfY));
-    let stackY = surfY;
-    let k = 0;
-    for (const id of floats) {
-      const base = id === 'cream' || id === 'icecream';
-      const s = Math.min(0.72, Math.max(0.36, (hwS * 1.5) / 76));
-      const w = 76 * s;
-      let x = g.cx, y;
-      if (base) {
-        x += k === 0 ? 0 : hwS * 0.3;
-        y = stackY - w * 0.62;
-        k++;
-      } else {
-        const side = [-0.35, 0.35, 0][floats.indexOf(id) % 3];
-        x += side * hwS;
-        y = (k ? surfY - w * 0.95 : surfY - w * 0.55);
-      }
-      L.drawImage(img(id), Math.round(x - w / 2 - ox), Math.round(y - oy), Math.round(w), Math.round(w));
+    let top = surfY; // where the next floater rests
+    if (floats.includes('cream')) {
+      // the cream covers the whole surface, wall to wall
+      const c = this.trimmed.cream;
+      const w = hwS * 2 + 4;
+      const h = Math.min(w * c.h / c.w, 30 + w * 0.3);
+      const sink = g.flat ? 4 : Math.max(2, hwS * 0.1);
+      const y = surfY + sink - h;
+      L.drawImage(c.img, Math.round(g.cx - w / 2 - ox), Math.round(y - oy), Math.round(w), Math.round(h));
+      top = y + h * 0.18;
     }
+    const others = floats.filter(id => id !== 'cream');
+    others.forEach((id, i) => {
+      const t = this.trimmed[id];
+      const w = Math.min(54, Math.max(22, hwS * (id === 'icecream' ? 1.1 : 0.8)));
+      const h = w * t.h / t.w;
+      const side = id === 'icecream' ? 0 : [-0.38, 0.38, 0][i % 3];
+      const x = g.cx + side * hwS;
+      const y = top - h * (top === surfY ? 0.6 : 0.75);
+      L.drawImage(t.img, Math.round(x - w / 2 - ox), Math.round(y - oy), Math.round(w), Math.round(h));
+    });
     // rim garnish
-    let r = 0;
+    if (sel.includes('cherry') && !g.cherry.behind) this._cherry(L, g);
+    let r = sel.includes('cherry') && !g.cherry.behind ? 1 : 0; // slot 0 is near the cherry
     for (const id of sel) {
-      if (!RIM.has(id)) continue;
+      if (!RIM.has(id) || id === 'cherry') continue;
       const [x, y] = g.slots[r++ % g.slots.length];
       const w = 44;
       L.drawImage(img(id), x - w / 2 - ox, y - w / 2 - oy, w, w);
@@ -260,6 +274,17 @@ export class Bar {
       }
       L.globalAlpha = 1;
     }
+  }
+
+  // A cherry planted on the rim: (x, y) is the middle of the cherry itself.
+  _cherry(L, g) {
+    const c = this.trimmed.cherry;
+    const h = 96, w = h * c.w / c.h;
+    L.save();
+    L.translate(g.cherry.x - ORIGIN.x, g.cherry.y - ORIGIN.y);
+    L.rotate(g.cherry.rot * Math.PI / 180);
+    L.drawImage(c.img, -w * 0.42, -h * 0.73, w, h);
+    L.restore();
   }
 
   // Soft mirror image on the polished table.
@@ -285,6 +310,21 @@ export class Bar {
     ctx.drawImage(this.refl, 0, 2);
     ctx.restore();
   }
+}
+
+// Crop a sprite to its visible pixels.
+function trim(img) {
+  const c = mk(img.width, img.height), x = c.getContext('2d');
+  x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height).data;
+  let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+  for (let y = 0; y < c.height; y++) for (let i = 0; i < c.width; i++) {
+    if (d[(y * c.width + i) * 4 + 3] > 40) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 < 0) return { img, w: img.width, h: img.height };
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, out = mk(w, h);
+  out.getContext('2d').drawImage(c, x0, y0, w, h, 0, 0, w, h);
+  return { img: out, w, h };
 }
 
 function hwAt(g, y) {

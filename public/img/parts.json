@@ -1,0 +1,48 @@
+{
+ "lemon": [
+  {
+   "kind": "ice",
+   "src": "/img/part-lemon-ice0.png",
+   "x": 807,
+   "y": 242,
+   "w": 98,
+   "h": 94
+  }
+ ],
+ "peach": [
+  {
+   "kind": "peach",
+   "src": "/img/part-peach-peach0.png",
+   "x": 808,
+   "y": 300,
+   "w": 45,
+   "h": 54
+  },
+  {
+   "kind": "peach",
+   "src": "/img/part-peach-peach1.png",
+   "x": 820,
+   "y": 332,
+   "w": 76,
+   "h": 72
+  },
+  {
+   "kind": "ice",
+   "src": "/img/part-peach-ice2.png",
+   "x": 807,
+   "y": 252,
+   "w": 98,
+   "h": 84
+  }
+ ],
+ "margarita": [
+  {
+   "kind": "ice",
+   "src": "/img/part-margarita-ice0.png",
+   "x": 784,
+   "y": 228,
+   "w": 114,
+   "h": 30
+  }
+ ]
+}

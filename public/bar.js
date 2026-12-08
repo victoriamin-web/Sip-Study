@@ -33,7 +33,7 @@ const GLASSES = {
   },
   margarita: {
     cx: 845, flat: false, full: 240, base: 515, fizz: 0.3,
-    profile: [[228, 100], [250, 98], [270, 92], [285, 82], [298, 64], [306, 50], [315, 45], [335, 40], [350, 29], [360, 12], [364, 2]],
+    profile: [[228, 98], [250, 94], [265, 86], [278, 72], [288, 58], [296, 46], [304, 41], [320, 39], [335, 34], [350, 24], [358, 11], [362, 2]],
     keep: [[937, 222, 43]], surface: '#f6f0a8', deep: '#d0c45a',
     cherry: { x: 742, y: 225, rot: -20 },
     right: { behind: true, cinnamon: [998, 196, 58, -18], orange: [996, 244, 60, 18], mint: [893, 198, 48, -12], flower: [982, 172, 38, 0] },
@@ -96,6 +96,16 @@ export class Bar {
     for (const g of Object.values(GLASSES)) g.table = volumeTable(g);
     this.trimmed = {};
     for (const id of TOPPING_IDS) this.trimmed[id] = trim(this.images[`top-${id}`]);
+    // ice and peach slices lifted out of the glass art (see tools/build-assets.py)
+    this.parts = await fetch('/img/parts.json').then(r => r.json());
+    await Promise.all(Object.values(this.parts).flat().map(async p => { p.img = await loadImage(p.src); }));
+    for (const g of Object.values(GLASSES)) {
+      g.bottom = g.profile[g.profile.length - 1][0];
+      // toppings come to rest where the glass is still wide enough to hold them
+      g.restY = g.bottom - 2;
+      for (let y = g.bottom; y > g.full; y--) if (hwAt(g, y) >= 24) { g.restY = y; break; }
+      g.inside = insidePath(g);
+    }
   }
 
   set({ drinkId, toppings, level, moving }) {
@@ -119,26 +129,71 @@ export class Bar {
     L.drawImage(this.images[`glass-${this.drinkId}`], SPRITE.x - ORIGIN.x, SPRITE.y - ORIGIN.y);
 
     const surfY = surfaceAt(g, f);
-    const wave = this.moving || f < 0.999;
-    if (f < 0.999) this._drain(L, g, surfY, t);
+    this._drain(L, g, surfY, t, f); // the surface always sways, even when full
+    this._parts(L, g, surfY, t, f);
     if (g.fizz) this._bubbles(L, g, surfY, t);
     this._toppings(L, g, surfY, t);
 
     const ctx = this.ctx;
     ctx.clearRect(0, 0, CW, CH);
-    if (this.toppings.includes('sparkles')) this._sparkles(ctx, g, t);
+    if (this.toppings.includes('sparkles')) this._sparkles(ctx, g, t, f);
     this._reflection(ctx, g);
     ctx.drawImage(this.layer, 0, 0);
-    return wave;
+  }
+
+  // Ice rides the surface and melts away; peach slices sink with the drink
+  // and slump at the bottom when it is finished.
+  _parts(L, g, surfY, t, f) {
+    const list = this.parts?.[this.drinkId];
+    if (!list) return;
+    const ox = ORIGIN.x, oy = ORIGIN.y;
+    L.save();
+    L.clip(g.inside);
+    let fruit = 0;
+    for (const p of list) {
+      if (p.kind === 'ice') {
+        const a = Math.min(1, f / 0.12);
+        if (a <= 0) continue;
+        const fit = Math.min(1, hwAt(g, surfY) / hwAt(g, g.full));
+        const s = (0.45 + 0.55 * f) * fit;
+        const bob = Math.sin(t * 0.8) * 1.2;
+        L.globalAlpha = a;
+        L.drawImage(p.img, g.cx + (p.x - g.cx) * s - ox, surfY + bob + (p.y - g.full) * s - oy, p.w * s, p.h * s);
+        L.globalAlpha = 1;
+      } else if (p.kind === 'peach') {
+        const i = fruit++;
+        const ocx = p.x + p.w / 2, ocy = p.y + p.h / 2;
+        // lying on its side at the bottom: the big slice tips over, the small one rolls
+        const rot = (i ? 38 : 70) * Math.PI / 180;
+        const halfH = (p.w * Math.abs(Math.sin(rot)) + p.h * Math.abs(Math.cos(rot))) / 2 * 0.86;
+        const restCy = g.bottom - halfH * 0.62;
+        const restCx = g.cx + (i ? 12 : -26);
+        const yc = Math.min(Math.max(ocy, surfY + p.h * 0.5 + 3), restCy);
+        const k = restCy > ocy ? Math.min(1, Math.max(0, (yc - ocy) / (restCy - ocy))) : 1;
+        const e = smoothstep(0.55, 1, k);
+        const x = ocx + (restCx - ocx) * e + Math.sin(t * 0.6 + i * 2) * 1.2 * (1 - e);
+        L.save();
+        L.translate(x - ox, yc - oy);
+        L.rotate(rot * e);
+        L.scale(1, 1 - 0.14 * e);
+        L.drawImage(p.img, -p.w / 2, -p.h / 2);
+        L.restore();
+      }
+    }
+    L.restore();
   }
 
   // Replace the inside of the glass above the surface with the room behind it.
-  _drain(L, g, surfY, t) {
+  _drain(L, g, level, t, f) {
     const ox = ORIGIN.x, oy = ORIGIN.y;
     const top = g.profile[0][0];
+    // cut a hair below the art's own surface so the sway never shows a gap
+    const surfY = level + (g.flat ? 3 : 1);
     const hwS = hwAt(g, surfY);
-    const ry = g.flat ? 0 : Math.max(1.5, hwS * 0.13);
-    const sway = this.moving ? 1 : 0.4;
+    const ry = g.flat ? 0 : Math.max(1.5, hwS * 0.13) * (1 + 0.05 * Math.sin(t * 1.1));
+    // a slow, gentle tilt plus small ripples
+    const tilt = g.flat ? 1.7 * Math.sin(t * 0.9) + 0.5 * Math.sin(t * 1.9 + 1)
+                        : Math.min(2.5, hwS * 0.035) * Math.sin(t * 0.9);
 
     const path = new Path2D();
     const steps = [];
@@ -151,11 +206,11 @@ export class Bar {
     for (let i = 0; i <= n; i++) {
       const x = g.cx - hwS + (2 * hwS * i) / n;
       let y;
+      const u = (x - g.cx) / hwS;
       if (g.flat) {
-        y = surfY + Math.round(sway * (1.2 * Math.sin(x * 0.11 + t * 1.7) + 0.6 * Math.sin(x * 0.047 - t * 1.1)));
+        y = surfY + Math.round(tilt * u + 0.7 * Math.sin(x * 0.11 + t * 1.7) + 0.4 * Math.sin(x * 0.047 - t * 1.1));
       } else {
-        const u = (x - g.cx) / hwS;
-        y = surfY - ry * Math.sqrt(Math.max(0, 1 - u * u)) * (1 + 0.06 * sway * Math.sin(t * 1.3 + u * 2));
+        y = surfY - ry * Math.sqrt(Math.max(0, 1 - u * u)) + tilt * u;
       }
       surfPts.push([x, y]);
       path.lineTo(x - ox, y - oy);
@@ -195,15 +250,20 @@ export class Bar {
         L.fillStyle = g.surface;
       }
     } else {
+      // the surface ellipse, sheared by the tilt
+      L.translate(g.cx - ox, surfY - oy);
+      L.transform(1, tilt / hwS, 0, 1, 0, 0);
       L.beginPath();
-      L.ellipse(g.cx - ox, surfY - oy, hwS, ry, 0, 0, Math.PI * 2);
+      L.ellipse(0, 0, hwS, ry, 0, 0, Math.PI * 2);
       L.clip();
-      const grd = L.createLinearGradient(0, surfY - ry - oy, 0, surfY + ry - oy);
+      const grd = L.createLinearGradient(0, -ry, 0, ry);
       grd.addColorStop(0, g.surface); grd.addColorStop(1, g.deep);
-      L.globalAlpha = 0.75; L.fillStyle = grd; L.fill();
+      // when full, let the painted surface show through
+      L.globalAlpha = 0.3 + 0.45 * Math.min(1, (1 - f) / 0.06);
+      L.fillStyle = grd; L.fill();
       L.globalAlpha = 0.8; L.strokeStyle = '#fff2dc'; L.lineWidth = 1.5;
       L.beginPath();
-      L.ellipse(g.cx - ox, surfY - oy, hwS - 1, ry - 0.5, 0, Math.PI * 1.08, Math.PI * 1.92);
+      L.ellipse(0, 0, hwS - 1, ry - 0.5, 0, Math.PI * 1.08, Math.PI * 1.92);
       L.stroke();
     }
     L.restore();
@@ -228,9 +288,11 @@ export class Bar {
     }
   }
 
-  _toppings(L, g, surfY, t) {
+  _toppings(L, g, liquidY, t) {
     const ox = ORIGIN.x, oy = ORIGIN.y;
     const sel = this.toppings;
+    // things in the drink go down with it, then stay clustered where they land
+    const surfY = Math.min(liquidY, g.restY);
     const hwS = Math.max(14, hwAt(g, surfY));
     const sink = g.flat ? 4 : Math.max(2, hwS * 0.1);
     const draw = (id, x, y, w, h) => {
@@ -280,11 +342,11 @@ export class Bar {
       } else {
         const y = surfY + h * 0.32 - h;
         L.save();
-        L.beginPath(); L.rect(0, 0, CW, surfY - oy); L.clip();
+        L.beginPath(); L.rect(0, 0, CW, liquidY - oy); L.clip();
         draw('berries', x, y, w, h);
         L.restore();
         L.save(); // the part under the surface, seen through the drink
-        L.beginPath(); L.rect(0, surfY - oy, CW, CH); L.clip();
+        L.beginPath(); L.rect(0, liquidY - oy, CW, CH); L.clip();
         L.globalAlpha = 0.35;
         draw('berries', x, y, w, h);
         L.restore();
@@ -313,14 +375,16 @@ export class Bar {
   }
 
   // Sparkles shimmer in the background around the drink.
-  _sparkles(ctx, g, t) {
+  _sparkles(ctx, g, t, f) {
+    const fade = smoothstep(0.02, 0.22, f); // fades out as the drink runs low, gone when done
+    if (fade <= 0) return;
     const tr = this.trimmed.sparkles;
     const spots = [[-122, 196, 0], [-136, 300, 2.2], [-108, 410, 4.1], [122, 296, 1.1], [136, 392, 3.3], [100, 462, 5.2], [-70, 150, 2.8]];
     for (const [dx, y, ph] of spots) {
       const k = 0.5 + 0.5 * Math.sin(t * 1.3 + ph);
       const w = 26 + 16 * k, h = w * tr.h / tr.w;
       const drift = Math.sin(t * 0.4 + ph) * 3;
-      ctx.globalAlpha = 0.25 + 0.75 * k;
+      ctx.globalAlpha = (0.2 + 0.6 * k) * fade;
       ctx.drawImage(tr.img, Math.round(g.cx + dx - w / 2 - ORIGIN.x), Math.round(y + drift - h / 2 - ORIGIN.y), Math.round(w), Math.round(h));
     }
     ctx.globalAlpha = 1;
@@ -360,6 +424,22 @@ export class Bar {
     ctx.drawImage(this.refl, 0, 2);
     ctx.restore();
   }
+}
+
+function smoothstep(a, b, x) {
+  const u = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return u * u * (3 - 2 * u);
+}
+
+// The inside of a glass, top to bottom, in canvas coordinates.
+function insidePath(g) {
+  const p = new Path2D();
+  const top = g.profile[0][0] - 30, bottom = g.profile[g.profile.length - 1][0];
+  p.moveTo(g.cx - hwAt(g, top) - ORIGIN.x, top - ORIGIN.y);
+  for (let y = top; y <= bottom; y += 2) p.lineTo(g.cx - hwAt(g, y) - ORIGIN.x, y - ORIGIN.y);
+  for (let y = bottom; y >= top; y -= 2) p.lineTo(g.cx + hwAt(g, y) - ORIGIN.x, y - ORIGIN.y);
+  p.closePath();
+  return p;
 }
 
 // Crop a sprite to its visible pixels.

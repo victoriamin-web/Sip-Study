@@ -12,6 +12,7 @@ The mockups are the source of truth for the look. This script:
 
 Run from the repo root:  python3 tools/build-assets.py   (needs Pillow, numpy)
 """
+import json
 import os
 import numpy as np
 from PIL import Image, ImageFilter
@@ -113,6 +114,193 @@ erase(bg, 1468, 698, 1572, 740, 17)    # End label
 bg[671:700, 932:962] = bg[630:659, 932:962]
 save(bg, OUT('main-bg.webp'))
 
+
+# ------------------------------------------------- moving parts of drinks --
+# Ice and the peach slices are painted into the glass art. To let them move,
+# the liquid behind them is filled in (row by row, which suits the liquid's
+# top-to-bottom shading) and each piece is saved as its own sprite.
+# Coordinates are stage pixels. keep = garnish circles that must not be touched.
+PARTS = {
+    # region: the top of the drink where the ice floats; it moves as one piece.
+    'lemon': {'mode': 'region', 'region': (806, 244, 906, 336), 'keep': [(920, 233, 60)], 'fruit': []},
+    'peach': {'mode': 'region', 'region': (806, 254, 906, 336), 'keep': [(902, 214, 52), (840, 232, 34)],
+              'fruit': [  # the two peach slices, traced from the art
+                  [(830, 301), (845, 305), (852, 318), (852, 336), (845, 349), (830, 353), (815, 346), (809, 330), (812, 313)],
+                  [(886, 333), (895, 342), (894, 360), (887, 378), (875, 393), (858, 401), (838, 403), (824, 396),
+                   (821, 385), (828, 374), (846, 372), (862, 360), (875, 344)],
+              ]},
+    # white: crushed ice on top, picked out by colour
+    'margarita': {'mode': 'white', 'fill': (785, 229, 905, 257), 'keep': [(937, 222, 45)], 'objects': [('ice', None)]},
+}
+parts_manifest = {}
+
+
+def poly_mask(poly, px, py):
+    """Points inside a polygon (even-odd rule), vectorised."""
+    inside = np.zeros(px.shape, bool)
+    n = len(poly)
+    for i in range(n):
+        (xa, ya), (xb, yb) = poly[i], poly[(i + 1) % n]
+        cond = (ya > py) != (yb > py)
+        xcross = (xb - xa) * (py - ya) / np.where(yb - ya == 0, 1e-9, yb - ya) + xa
+        inside ^= cond & (px < xcross)
+    return inside
+
+
+def feather(mask, r):
+    m = np.repeat(mask[..., None].astype(np.float32) * 255, 3, axis=2)
+    return blur(m, r)[..., 0] / 255
+
+
+def save_part(k, kind, i, rgb, al):
+    ys, xs = np.where(al > 0.03)
+    by0, by1, bx0, bx1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    sprite = np.dstack([rgb, al[..., None] * 255])[by0:by1, bx0:bx1]
+    name = f'part-{k}-{kind}{i}.png'
+    Image.fromarray(np.clip(sprite, 0, 255).astype(np.uint8), 'RGBA').save(OUT(name), optimize=True)
+    return {'kind': kind, 'src': '/img/' + name, 'x': int(bx0 + GX0), 'y': int(by0 + GY0),
+            'w': int(bx1 - bx0), 'h': int(by1 - by0)}
+
+
+def split_region(k, rgb):
+    cfg = PARTS[k]
+    h, w = rgb.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w]
+    px, py = xx + GX0, yy + GY0
+    keep = np.zeros((h, w), bool)
+    for cx, cy, r in cfg['keep']:
+        keep |= (px - cx) ** 2 + (py - cy) ** 2 <= (r + 1) ** 2
+    clean = rgb.copy()
+    manifest = []
+    # 1. peach slices: cut out, then fill the tea in behind them
+    for i, poly in enumerate(cfg['fruit']):
+        m = poly_mask(poly, px + 0.5, py + 0.5)
+        hole = feather(m, 3.0) > 0.02
+        for y in range(h):
+            xs = np.where(hole[y])[0]
+            if not len(xs):
+                continue
+            a0, a1 = xs[0], xs[-1]
+            L = rgb[y, max(a0 - 3, 0):a0].mean(axis=0)
+            R = rgb[y, a1 + 1:a1 + 4].mean(axis=0)
+            t = np.linspace(0, 1, a1 - a0 + 1)[:, None]
+            clean[y, a0:a1 + 1] = L * (1 - t) + R * t
+        sm = sum(np.roll(clean, d, axis=0) for d in range(-3, 4)) / 7
+        clean[hole] = sm[hole]
+        al = feather(m, 0.8)
+        manifest.append(save_part(k, 'peach', i, rgb, al))
+    # 2. the ice: the top band of the drink moves as one piece
+    x0, y0, x1, y1 = cfg['region']
+    band = (px >= x0) & (px < x1) & (py >= y0) & (py < y1) & ~keep
+    src = clean.copy()  # the band without the peach slices
+    al = feather(band, 1.0)
+    fade = np.clip((y1 - py) / 14, 0, 1)  # soft bottom edge
+    side = np.clip(np.minimum(px - x0, x1 - 1 - px) / 4, 0, 1)
+    al = al * fade * side * ~keep
+    manifest.append(save_part(k, 'ice', len(manifest), src, al))
+    # behind the ice: the drink just below it, column by column
+    below = clean[y1 - GY0:y1 - GY0 + 8].mean(axis=0)
+    rng = np.random.default_rng(3)
+    for y in range(y0 - GY0, y1 - GY0):
+        row = band[y]
+        clean[y, row] = below[row] + rng.normal(0, 1.5, (row.sum(), 3))
+    parts_manifest[k] = manifest
+    return clean
+
+
+def split_parts(k, rgb):
+    cfg = PARTS[k]
+    if cfg['mode'] == 'region':
+        return split_region(k, rgb)
+    h, w = rgb.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w]
+    px, py = xx + GX0, yy + GY0
+    keep = np.zeros((h, w), bool)
+    for cx, cy, r in cfg['keep']:
+        keep |= (px - cx) ** 2 + (py - cy) ** 2 <= (r + 2) ** 2
+    x0, y0, x1, y1 = cfg['fill']
+    area = (px >= x0) & (px < x1) & (py >= y0) & (py < y1) & ~keep
+
+    # Ice is whiter than the drink (its weakest colour channel is higher);
+    # peach slices are brighter. Compare with the drink's typical colour per row.
+    mn = rgb.min(axis=2)
+    lum = rgb @ np.array([0.3, 0.55, 0.15])
+    base_mn = np.zeros(h); base_lum = np.zeros(h)
+    for y in range(h):
+        if area[y].any():
+            base_mn[y] = np.percentile(mn[y][area[y]], 30)
+            base_lum[y] = np.percentile(lum[y][area[y]], 30)
+    k5 = np.ones(9) / 9
+    base_mn = np.convolve(base_mn, k5, 'same')[:, None]
+    base_lum = np.convolve(base_lum, k5, 'same')[:, None]
+    ice_a = np.clip((mn - base_mn - 14) / 34, 0, 1) * area
+    fruit_a = np.clip((lum - base_lum - 8) / 26, 0, 1) * area
+
+    out, masks = [], []
+    taken = np.zeros((h, w), bool)
+    for i, (kind, ell) in enumerate(cfg['objects']):
+        if ell:
+            ex, ey, rx, ry = ell
+            m = ((px - ex) / rx) ** 2 + ((py - ey) / ry) ** 2 <= 1
+            al = np.maximum(fruit_a, ice_a) * m
+            al = np.where(m, np.maximum(al, 0.0), 0)
+        else:
+            m = ~taken
+            al = ice_a * m
+        taken |= m
+        al = blur(np.repeat(al[..., None] * 255, 3, axis=2), 0.5)[..., 0] / 255 * m
+        masks.append(al)
+        out.append((kind, al))
+
+    # fill in the drink under every piece from the drink right beside it
+    hole = np.zeros((h, w), bool)
+    for al in masks:
+        hole |= al > 0.06
+    hole = blur(np.repeat(hole[..., None] * 255.0, 3, axis=2), 1.2)[..., 0] > 20
+    hole &= area
+    clean = rgb.copy()
+    for y in range(h):
+        xs = np.where(hole[y])[0]
+        if not len(xs):
+            continue
+        for run in np.split(xs, np.where(np.diff(xs) > 1)[0] + 1):
+            a0, a1 = run[0], run[-1]
+            def side(lo, hi):
+                lo, hi = max(lo, 0), min(hi, w)
+                if hi <= lo or keep[y, lo:hi].any() or hole[y, lo:hi].any():
+                    return None
+                return rgb[y, lo:hi].mean(axis=0)
+            L, R = side(a0 - 3, a0), side(a1 + 1, a1 + 4)
+            if L is None and R is None:
+                L = R = clean[y - 1, a0:a1 + 1].mean(axis=0)
+            L = R if L is None else L
+            R = L if R is None else R
+            t = np.linspace(0, 1, a1 - a0 + 1)[:, None]
+            clean[y, a0:a1 + 1] = L * (1 - t) + R * t
+    sm = clean.copy()
+    for dy in (-3, -2, -1, 1, 2, 3):
+        sm += np.roll(clean, dy, axis=0)
+    sm /= 7
+    clean[hole] = sm[hole]
+    clean[hole] += np.random.default_rng(7).normal(0, 2.0, clean[hole].shape)
+
+    manifest = []
+    for i, (kind, al) in enumerate(out):
+        ys, xs = np.where(al > 0.04)
+        if not len(ys):
+            continue
+        by0, by1, bx0, bx1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+        a3 = np.maximum(al[..., None], 1e-3)
+        col = np.clip((rgb - clean * (1 - a3)) / a3, 0, 255)
+        sprite = np.dstack([col, al[..., None] * 255])[by0:by1, bx0:bx1]
+        name = f'part-{k}-{kind}{i}.png'
+        Image.fromarray(np.clip(sprite, 0, 255).astype(np.uint8), 'RGBA').save(OUT(name), optimize=True)
+        manifest.append({'kind': kind, 'src': '/img/' + name, 'x': int(bx0 + GX0), 'y': int(by0 + GY0),
+                         'w': int(bx1 - bx0), 'h': int(by1 - by0)})
+    parts_manifest[k] = manifest
+    return clean
+
+
 # glass sprites: everything that differs from the clean background
 clean_s = blur(bg, 1.2)
 GX0, GY0, GX1, GY1 = 700, 140, 1040, 530
@@ -128,8 +316,13 @@ for k, _, _ in DRINKS:
     alpha *= ramp
     alpha[:150] = 0
     region = (slice(GY0, GY1), slice(GX0, GX1))
-    rgba = np.dstack([a[region], alpha[region] * 255])
+    rgb = a[region].copy()
+    if k in PARTS:  # lift the ice / peaches out so they can move on their own
+        rgb = split_parts(k, rgb)
+    rgba = np.dstack([rgb, alpha[region] * 255])
     Image.fromarray(np.clip(rgba, 0, 255).astype(np.uint8), 'RGBA').save(OUT(f'glass-{k}.png'), optimize=True)
+with open(OUT('parts.json'), 'w') as fh:
+    json.dump(parts_manifest, fh, indent=1)
 
 # topping icons: cut from the tiles (5 x 2 grid)
 TILE_X = [392, 486, 580, 674, 768]

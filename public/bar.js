@@ -317,12 +317,14 @@ export class Bar {
         const left = smoothstep(0, 0.08, f);     // what's left of the melt at the very end
         const h = full * (0.12 + 0.88 * solid) * left;
         this._meltPool(L, g, tr, base, w, solid, left);
+        const lift = Math.round(h * 0.4 * solid); // extra height for a rounder top; flattens as it melts
         if (h > 0.5) {
+          const sw = w * (1 + 0.06 * (1 - solid));
           L.globalAlpha = left;
-          draw(id, g.cx, base - h, w * (1 + 0.06 * (1 - solid)), h);
+          L.drawImage(this._roundTop(tr, sw, h, lift), Math.round(g.cx - sw / 2 - ox), Math.round(base - h - lift - oy));
           L.globalAlpha = 1;
         }
-        below = { y: base - h, h, w, full };
+        below = { y: base - h - lift, h: h + lift, w, full };
       } else {
         draw(id, g.cx, base - full, w, full);
         below = { y: base - full, h: full, w, full };
@@ -370,6 +372,41 @@ export class Bar {
     // rim garnish in front of the glass
     if (sel.includes('cherry') && !g.cherry.behind) this._cherry(L, g);
     this._rightGarnish(L, g, true);
+  }
+
+  // The ice cream sprite at w x h, with its top reshaped into a round dome:
+  // each column above the shoulder is stretched up to an elliptical outline,
+  // so the scoop rises `lift` px higher in the middle. The base is untouched.
+  _roundTop(tr, w, h, lift) {
+    w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
+    const key = `${w}x${h}x${lift}`;
+    if (this._roundKey === key) return this._roundImg;
+    const src = mk(w, h), sx = src.getContext('2d');
+    sx.imageSmoothingEnabled = w < tr.w * 1.4; // same pixel-crisp rule as the other toppings
+    sx.drawImage(tr.img, 0, 0, w, h);
+    const out = mk(w, h + lift), ox2 = out.getContext('2d');
+    if (lift < 1) { ox2.drawImage(src, 0, 0); this._roundKey = key; this._roundImg = out; return out; }
+    const a = sx.getImageData(0, 0, w, h).data, o = ox2.createImageData(w, h + lift), d = o.data;
+    const shoulder = Math.round(h * 0.62), cx = (w - 1) / 2, rw = w * 0.46;
+    for (let x = 0; x < w; x++) {
+      let top = 0; // first visible row in this column
+      while (top < h && a[(top * w + x) * 4 + 3] < 40) top++;
+      const u = (x - cx) / rw;
+      // where the top of this column should be, measured in the output (shifted down by lift)
+      let want = top + lift;
+      if (Math.abs(u) < 1 && top < shoulder) want = Math.round(shoulder + lift - (shoulder + lift) * Math.sqrt(1 - u * u));
+      for (let y = 0; y < h + lift; y++) {
+        let sy; // which source row lands here
+        if (y >= shoulder + lift) sy = y - lift;
+        else if (y < want) continue;
+        else sy = Math.round(top + (y - want) * (shoulder - top) / Math.max(1, shoulder + lift - want));
+        const si = (Math.min(h - 1, sy) * w + x) * 4, di = (y * w + x) * 4;
+        d[di] = a[si]; d[di + 1] = a[si + 1]; d[di + 2] = a[si + 2]; d[di + 3] = a[si + 3];
+      }
+    }
+    ox2.putImageData(o, 0, 0);
+    this._roundKey = key; this._roundImg = out;
+    return out;
   }
 
   // The melted part of the ice cream: a pale pool spreading across the

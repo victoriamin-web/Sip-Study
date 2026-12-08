@@ -35,7 +35,13 @@ npm run dev
 - **Log in / Sign up**: email and password (8+ characters). "Forgot your password?" explains that resets aren't available yet.
 - **Drinks**: Lemon Sparkle, Peach Iced Tea, Sunset Martini, Margharita, Pinna Colada and Red Wine. Each shows its own glass on the bar and its own short three-line description under the name (in `public/catalog.js`).
 - **Sipping**: the liquid drains by volume in real time (cone and bowl glasses drop faster near the top, like a real glass). The surface sways gently, fizzy drinks have rising bubbles, and floating toppings ride down with the surface.
-- **Toppings**: cherry, whipped cream, chocolate shavings, vanilla ice cream, berries, orange slice, mint, blossom, cinnamon sticks and sparkles. Click to add or remove; they appear on the drink.
+- **Toppings**: click to add or remove; they appear on the drink.
+  - Ice cream, whipped cream and chocolate flakes cover the surface wall to wall and stack in that order (ice cream at the bottom, flakes on top). They sink as the drink drains.
+  - Berries bob half-sunk in the drink, or sit on top of the cream/ice cream.
+  - The cherry sits tilted on the left rim (behind the existing cherry on the Sunset Martini and Pinna Colada).
+  - Orange, mint, blossom and cinnamon gather on the right of the rim. Where the glass already has a garnish there (lemon, peach, lime, pineapple), they tuck in behind it.
+  - Sparkles shimmer in the background around the drink.
+  - Positions for each glass are in `GLASSES` in `public/bar.js`.
 - **BGM**: Library Afternoon, Rain on the Window, Evening Piano, Distant City Lights and Starlit Study. All are generated live with the Web Audio API (no audio files) and keep playing in a background tab. Click a track to play it; click it again to stop.
 - **Study Timer**: 1 h to 5 h. The clock in the top pill shows the chosen time, then counts down while you study. **Pause** becomes **Resume**; **End** finishes early.
 - **Coins**: 100 coins per hour of study (1h → 100 … 5h → 500). Ending early pays half rate (50 an hour) for the minutes already studied.

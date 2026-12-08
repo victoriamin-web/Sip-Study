@@ -2,8 +2,9 @@
 // current level with a gently moving surface, plus toppings and a reflection.
 // All coordinates are stage pixels; the canvas covers ORIGIN .. ORIGIN+size.
 
-const ORIGIN = { x: 700, y: 140 };
-const CW = 340, CH = 425;
+const ORIGIN = { x: 700, y: 80 };
+const CW = 340, CH = 485;
+const SPRITE = { x: 700, y: 140 }; // where the glass images were cut from
 
 // Interior of each glass: centre x, half-width profile [y, hw] from the top
 // of the inside down to the bottom of the liquid, the full surface line, and
@@ -14,48 +15,47 @@ const GLASSES = {
     profile: [[232, 61], [476, 54]],
     keep: [[920, 233, 58]], surface: '#ffe58a', deep: '#f2a51f',
     cherry: { x: 790, y: 224, rot: -20 },
-    slots: [[806, 214], [840, 208], [780, 226]],
+    right: { behind: true, cinnamon: [994, 186, 60, -18], orange: [988, 232, 64, 18], mint: [866, 200, 48, -12], flower: [958, 168, 38, 0] },
   },
   peach: {
     cx: 855, flat: true, full: 266, base: 498, fizz: 0.4,
     profile: [[232, 61], [476, 54]],
     keep: [[902, 214, 50], [840, 232, 34]], surface: '#f8a860', deep: '#b95420',
     cherry: { x: 788, y: 226, rot: -20 },
-    slots: [[790, 220], [770, 234], [812, 210]],
+    right: { behind: true, cinnamon: [942, 180, 64, -8], orange: [984, 236, 64, 18], mint: [872, 198, 46, 10], flower: [964, 182, 38, 0] },
   },
   martini: {
     cx: 876, flat: false, full: 237, base: 515, fizz: 0,
     profile: [[220, 108], [358, 3]],
     keep: [[783, 196, 32], [772, 168, 16]], surface: '#ffbd7a', deep: '#e0662a',
     cherry: { x: 814, y: 184, rot: 14, behind: true }, // next to the cherry already in the art
-    slots: [[962, 200], [928, 197], [990, 212]],
+    right: { behind: false, cinnamon: [974, 194, 72, -6], orange: [1002, 214, 70, 20], mint: [956, 210, 54, -10], flower: [1016, 184, 40, 0] },
   },
   margarita: {
     cx: 845, flat: false, full: 240, base: 515, fizz: 0.3,
     profile: [[228, 100], [250, 98], [270, 92], [285, 82], [298, 64], [306, 50], [315, 45], [335, 40], [350, 29], [360, 12], [364, 2]],
     keep: [[937, 222, 43]], surface: '#f6f0a8', deep: '#d0c45a',
     cherry: { x: 742, y: 225, rot: -20 },
-    slots: [[762, 210], [792, 204], [738, 222]],
+    right: { behind: true, cinnamon: [998, 196, 58, -18], orange: [996, 244, 60, 18], mint: [893, 198, 48, -12], flower: [982, 172, 38, 0] },
   },
   pinacolada: {
     cx: 842, flat: false, full: 228, base: 515, fizz: 0,
     profile: [[219, 56], [245, 50], [268, 48], [300, 57], [330, 65], [350, 60], [370, 45], [388, 28], [400, 13], [406, 2]],
     keep: [[838, 204, 22], [822, 172, 20], [898, 190, 48]], surface: '#fff4dc', deep: '#eecb8a',
     cherry: { x: 814, y: 200, rot: -16, behind: true }, // next to the cherry already in the art
-    slots: [[795, 208], [772, 222], [866, 200]],
+    right: { behind: true, cinnamon: [946, 168, 62, -8], orange: [952, 236, 60, 18], mint: [866, 214, 44, 0, 'front'], flower: [964, 198, 38, 0] },
   },
   wine: {
     cx: 856, flat: false, full: 277, base: 515, fizz: 0,
     profile: [[202, 52], [230, 66], [260, 74], [280, 76], [300, 72], [320, 64], [340, 52], [352, 36], [360, 18], [364, 2]],
     keep: [], surface: '#b8343f', deep: '#5c0714',
     cherry: { x: 804, y: 197, rot: -20 },
-    slots: [[820, 186], [800, 198], [892, 184]],
+    right: { behind: false, cinnamon: [894, 176, 70, -6], orange: [916, 196, 68, 20], mint: [876, 192, 52, -10], flower: [934, 168, 40, 0] },
   },
 };
 
 const TOPPING_IDS = ['cherry', 'cream', 'chocolate', 'icecream', 'berries', 'orange', 'mint', 'flower', 'cinnamon', 'sparkles'];
-const FLOAT_ORDER = ['cream', 'icecream', 'chocolate', 'mint', 'flower'];
-const RIM = new Set(['cherry', 'berries', 'orange', 'cinnamon']);
+const RIGHT_ORDER = ['cinnamon', 'orange', 'mint', 'flower']; // back to front
 
 function loadImage(src) {
   return new Promise((res, rej) => {
@@ -113,9 +113,10 @@ export class Bar {
     const f = this.shownLevel;
     const L = this.layer.getContext('2d');
     L.clearRect(0, 0, CW, CH);
-    // a cherry tucked behind the one already in the art goes under the glass
+    // garnish tucked behind garnish already in the art goes under the glass
     if (g.cherry.behind && this.toppings.includes('cherry')) this._cherry(L, g);
-    L.drawImage(this.images[`glass-${this.drinkId}`], 0, 0);
+    if (g.right.behind) this._rightGarnish(L, g, false);
+    L.drawImage(this.images[`glass-${this.drinkId}`], SPRITE.x - ORIGIN.x, SPRITE.y - ORIGIN.y);
 
     const surfY = surfaceAt(g, f);
     const wave = this.moving || f < 0.999;
@@ -125,6 +126,7 @@ export class Bar {
 
     const ctx = this.ctx;
     ctx.clearRect(0, 0, CW, CH);
+    if (this.toppings.includes('sparkles')) this._sparkles(ctx, g, t);
     this._reflection(ctx, g);
     ctx.drawImage(this.layer, 0, 0);
     return wave;
@@ -229,51 +231,99 @@ export class Bar {
   _toppings(L, g, surfY, t) {
     const ox = ORIGIN.x, oy = ORIGIN.y;
     const sel = this.toppings;
-    const img = id => this.images[`top-${id}`];
-    // floaters ride the surface
-    const floats = FLOAT_ORDER.filter(id => sel.includes(id));
     const hwS = Math.max(14, hwAt(g, surfY));
-    let top = surfY; // where the next floater rests
-    if (floats.includes('cream')) {
-      // the cream covers the whole surface, wall to wall
-      const c = this.trimmed.cream;
-      const w = hwS * 2 + 4;
-      const h = Math.min(w * c.h / c.w, 30 + w * 0.3);
-      const sink = g.flat ? 4 : Math.max(2, hwS * 0.1);
-      const y = surfY + sink - h;
-      L.drawImage(c.img, Math.round(g.cx - w / 2 - ox), Math.round(y - oy), Math.round(w), Math.round(h));
-      top = y + h * 0.18;
+    const sink = g.flat ? 4 : Math.max(2, hwS * 0.1);
+    const draw = (id, x, y, w, h) => {
+      L.imageSmoothingEnabled = w < this.trimmed[id].w * 1.4; // big ones stay pixel-crisp like the glass art
+      L.drawImage(this.trimmed[id].img, Math.round(x - w / 2 - ox), Math.round(y - oy), Math.round(w), Math.round(h));
+      L.imageSmoothingEnabled = true;
+    };
+
+    // Ice cream, then whipped cream, then chocolate: each sits on the one
+    // below; the bottom one covers the surface from wall to wall.
+    let below = null; // { y, h, w } of the layer underneath
+    for (const id of ['icecream', 'cream']) {
+      if (!sel.includes(id)) continue;
+      const tr = this.trimmed[id];
+      const w = below ? below.w * 0.72 : hwS * 2 + 4;
+      const h = Math.min(w * tr.h / tr.w, below ? below.h * 0.62 : 24 + w * 0.24);
+      const y = (below ? below.y + below.h * 0.3 : surfY + sink) - h;
+      draw(id, g.cx, y, w, h);
+      below = { y, h, w };
     }
-    const others = floats.filter(id => id !== 'cream');
-    others.forEach((id, i) => {
-      const t = this.trimmed[id];
-      const w = Math.min(54, Math.max(22, hwS * (id === 'icecream' ? 1.1 : 0.8)));
-      const h = w * t.h / t.w;
-      const side = id === 'icecream' ? 0 : [-0.38, 0.38, 0][i % 3];
-      const x = g.cx + side * hwS;
-      const y = top - h * (top === surfY ? 0.6 : 0.75);
-      L.drawImage(t.img, Math.round(x - w / 2 - ox), Math.round(y - oy), Math.round(w), Math.round(h));
-    });
-    // rim garnish
-    if (sel.includes('cherry') && !g.cherry.behind) this._cherry(L, g);
-    let r = sel.includes('cherry') && !g.cherry.behind ? 1 : 0; // slot 0 is near the cherry
-    for (const id of sel) {
-      if (!RIM.has(id) || id === 'cherry') continue;
-      const [x, y] = g.slots[r++ % g.slots.length];
-      const w = 44;
-      L.drawImage(img(id), x - w / 2 - ox, y - w / 2 - oy, w, w);
-    }
-    // sparkles twinkle around the glass
-    if (sel.includes('sparkles')) {
-      const spots = [[g.cx - 92, 250, 0], [g.cx + 96, 318, 2.1], [g.cx - 70, 400, 4.2], [g.cx + 74, 440, 1.3]];
-      for (const [x, y, ph] of spots) {
-        const a = 0.25 + 0.75 * Math.max(0, Math.sin(t * 1.4 + ph));
-        const w = 30 + 6 * a;
-        L.globalAlpha = a;
-        L.drawImage(img('sparkles'), x - w / 2 - ox, y - w / 2 - oy, w, w);
+    if (sel.includes('chocolate')) {
+      const tr = this.trimmed.chocolate;
+      let w, h, y;
+      if (below) { // flakes scattered over the top of the dome
+        w = below.w * 0.72; h = Math.min(w * tr.h / tr.w, below.h * 0.42);
+        y = below.y + below.h * 0.4 - h;
+        draw('chocolate', g.cx, y, w, h);
+      } else {     // flakes scattered across the surface, wall to wall
+        w = hwS * 2 + 4;
+        const n = Math.max(1, Math.round(w / 46));
+        const pw = Math.min(w, (w / n) * 1.25), ph = Math.min(pw * tr.h / tr.w * 0.75, 28);
+        h = ph; y = surfY + sink * 0.6 - ph;
+        for (let i = 0; i < n; i++) {
+          const x = g.cx - w / 2 + (w / n) * (i + 0.5);
+          draw('chocolate', x, y + (i % 2 ? 2 : -1), pw, ph);
+        }
       }
-      L.globalAlpha = 1;
+      below = { y, h, w };
     }
+    // Berries nestle into the top of whatever is there, or bob half-sunk in the drink.
+    if (sel.includes('berries')) {
+      const tr = this.trimmed.berries;
+      const w = Math.min(58, Math.max(28, hwS * 0.9)), h = w * tr.h / tr.w;
+      const x = g.cx - hwS * 0.06;
+      if (below) {
+        draw('berries', x, below.y + h * 0.45 - h, w, h);
+      } else {
+        const y = surfY + h * 0.32 - h;
+        L.save();
+        L.beginPath(); L.rect(0, 0, CW, surfY - oy); L.clip();
+        draw('berries', x, y, w, h);
+        L.restore();
+        L.save(); // the part under the surface, seen through the drink
+        L.beginPath(); L.rect(0, surfY - oy, CW, CH); L.clip();
+        L.globalAlpha = 0.35;
+        draw('berries', x, y, w, h);
+        L.restore();
+      }
+    }
+    // rim garnish in front of the glass
+    if (sel.includes('cherry') && !g.cherry.behind) this._cherry(L, g);
+    this._rightGarnish(L, g, true);
+  }
+
+  // Orange, mint, blossom and cinnamon gather on the right of the rim.
+  // front = true draws the pieces in front of the glass, false the tucked-behind ones.
+  _rightGarnish(L, g, front) {
+    for (const id of RIGHT_ORDER) {
+      if (!this.toppings.includes(id)) continue;
+      const [x, y, w, rot, place] = g.right[id];
+      const isFront = place === 'front' || !g.right.behind;
+      if (isFront !== front) continue;
+      const tr = this.trimmed[id], h = w * tr.h / tr.w;
+      L.save();
+      L.translate(x - ORIGIN.x, y - ORIGIN.y);
+      L.rotate(rot * Math.PI / 180);
+      L.drawImage(tr.img, -w / 2, -h / 2, w, h);
+      L.restore();
+    }
+  }
+
+  // Sparkles shimmer in the background around the drink.
+  _sparkles(ctx, g, t) {
+    const tr = this.trimmed.sparkles;
+    const spots = [[-122, 196, 0], [-136, 300, 2.2], [-108, 410, 4.1], [122, 296, 1.1], [136, 392, 3.3], [100, 462, 5.2], [-70, 150, 2.8]];
+    for (const [dx, y, ph] of spots) {
+      const k = 0.5 + 0.5 * Math.sin(t * 1.3 + ph);
+      const w = 26 + 16 * k, h = w * tr.h / tr.w;
+      const drift = Math.sin(t * 0.4 + ph) * 3;
+      ctx.globalAlpha = 0.25 + 0.75 * k;
+      ctx.drawImage(tr.img, Math.round(g.cx + dx - w / 2 - ORIGIN.x), Math.round(y + drift - h / 2 - ORIGIN.y), Math.round(w), Math.round(h));
+    }
+    ctx.globalAlpha = 1;
   }
 
   // A cherry planted on the rim: (x, y) is the middle of the cherry itself.

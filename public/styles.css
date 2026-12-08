@@ -53,7 +53,7 @@ button:focus-visible { outline: 1px dashed #f0b483; outline-offset: 2px; }
 .pill span { top: 100px; height: 34px; line-height: 34px; font-size: 25px; color: #f5dcc4; letter-spacing: .3px; }
 .coins { left: 1043px; }
 .clock { left: 1203px; font-variant-numeric: tabular-nums; }
-.bar { left: 700px; top: 140px; width: 340px; height: 425px; pointer-events: none; }
+.bar { left: 700px; top: 80px; width: 340px; height: 485px; pointer-events: none; }
 .candle-glow {
   left: 1112px; top: 360px; width: 160px; height: 160px; border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle, rgba(255, 170, 80, .22), rgba(255, 140, 60, 0) 65%);

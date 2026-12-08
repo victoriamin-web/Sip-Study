@@ -132,7 +132,7 @@ export class Bar {
     this._drain(L, g, surfY, t, f); // the surface always sways, even when full
     this._parts(L, g, surfY, t, f);
     if (g.fizz) this._bubbles(L, g, surfY, t);
-    this._toppings(L, g, surfY, t);
+    this._toppings(L, g, surfY, t, f);
 
     const ctx = this.ctx;
     ctx.clearRect(0, 0, CW, CH);
@@ -288,7 +288,7 @@ export class Bar {
     }
   }
 
-  _toppings(L, g, liquidY, t) {
+  _toppings(L, g, liquidY, t, f) {
     const ox = ORIGIN.x, oy = ORIGIN.y;
     const sel = this.toppings;
     // things in the drink go down with it, then stay clustered where they land
@@ -303,21 +303,36 @@ export class Bar {
 
     // Ice cream, then whipped cream, then chocolate: each sits on the one
     // below; the bottom one covers the surface from wall to wall.
-    let below = null; // { y, h, w } of the layer underneath
+    // Ice cream melts over the last part of the drink: the scoop slumps into
+    // a creamy pool that thins out and is gone by the last sip.
+    let below = null; // { y, h, w, full } of the layer underneath; full = its unmelted height
     for (const id of ['icecream', 'cream']) {
       if (!sel.includes(id)) continue;
       const tr = this.trimmed[id];
       const w = below ? below.w * 0.72 : hwS * 2 + 4;
-      const h = Math.min(w * tr.h / tr.w, below ? below.h * 0.62 : 24 + w * 0.24);
-      const y = (below ? below.y + below.h * 0.3 : surfY + sink) - h;
-      draw(id, g.cx, y, w, h);
-      below = { y, h, w };
+      const full = Math.min(w * tr.h / tr.w, below ? below.full * 0.62 : 24 + w * 0.24);
+      const base = below ? below.y + below.h * 0.3 : surfY + sink;
+      if (id === 'icecream') {
+        const solid = smoothstep(0.03, 0.3, f);  // 1 = whole scoop, 0 = fully slumped
+        const left = smoothstep(0, 0.08, f);     // what's left of the melt at the very end
+        const h = full * (0.12 + 0.88 * solid) * left;
+        this._meltPool(L, g, tr, base, w, solid, left);
+        if (h > 0.5) {
+          L.globalAlpha = left;
+          draw(id, g.cx, base - h, w * (1 + 0.06 * (1 - solid)), h);
+          L.globalAlpha = 1;
+        }
+        below = { y: base - h, h, w, full };
+      } else {
+        draw(id, g.cx, base - full, w, full);
+        below = { y: base - full, h: full, w, full };
+      }
     }
     if (sel.includes('chocolate')) {
       const tr = this.trimmed.chocolate;
       let w, h, y;
       if (below) { // flakes scattered over the top of the dome
-        w = below.w * 0.72; h = Math.min(w * tr.h / tr.w, below.h * 0.42);
+        w = below.w * 0.72; h = Math.min(w * tr.h / tr.w, below.full * 0.42);
         y = below.y + below.h * 0.4 - h;
         draw('chocolate', g.cx, y, w, h);
       } else {     // flakes scattered across the surface, wall to wall
@@ -330,7 +345,7 @@ export class Bar {
           draw('chocolate', x, y + (i % 2 ? 2 : -1), pw, ph);
         }
       }
-      below = { y, h, w };
+      below = { y, h, w, full: h };
     }
     // Berries nestle into the top of whatever is there, or bob half-sunk in the drink.
     if (sel.includes('berries')) {
@@ -355,6 +370,27 @@ export class Bar {
     // rim garnish in front of the glass
     if (sel.includes('cherry') && !g.cherry.behind) this._cherry(L, g);
     this._rightGarnish(L, g, true);
+  }
+
+  // The melted part of the ice cream: a pale pool spreading across the
+  // surface, kept inside the glass.
+  _meltPool(L, g, tr, y, w, solid, left) {
+    const a = (1 - solid) * left;
+    if (a <= 0.01) return;
+    const [r, gr, b] = tr.rgb;
+    const rx = Math.min(w / 2 + 2, hwAt(g, y) + 2), ry = 2 + 4 * (1 - solid);
+    L.save();
+    L.clip(g.inside);
+    L.globalAlpha = 0.85 * a;
+    const grad = L.createRadialGradient(0, 0, 0, 0, 0, 1);
+    grad.addColorStop(0, `rgb(${r},${gr},${b})`);
+    grad.addColorStop(0.75, `rgba(${r},${gr},${b},0.8)`);
+    grad.addColorStop(1, `rgba(${r},${gr},${b},0)`);
+    L.translate(g.cx - ORIGIN.x, y - ry * 0.4 - ORIGIN.y);
+    L.scale(rx, ry);
+    L.fillStyle = grad;
+    L.beginPath(); L.arc(0, 0, 1, 0, Math.PI * 2); L.fill();
+    L.restore();
   }
 
   // Orange, mint, blossom and cinnamon gather on the right of the rim.
@@ -451,10 +487,14 @@ function trim(img) {
   for (let y = 0; y < c.height; y++) for (let i = 0; i < c.width; i++) {
     if (d[(y * c.width + i) * 4 + 3] > 40) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   }
-  if (x1 < 0) return { img, w: img.width, h: img.height };
+  // average colour of the opaque pixels (used for the melted ice cream)
+  let sr = 0, sg = 0, sb = 0, n = 0;
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { sr += d[i]; sg += d[i + 1]; sb += d[i + 2]; n++; }
+  const rgb = n ? [sr / n, sg / n, sb / n].map(Math.round) : [240, 225, 200];
+  if (x1 < 0) return { img, w: img.width, h: img.height, rgb };
   const w = x1 - x0 + 1, h = y1 - y0 + 1, out = mk(w, h);
   out.getContext('2d').drawImage(c, x0, y0, w, h, 0, 0, w, h);
-  return { img: out, w, h };
+  return { img: out, w, h, rgb };
 }
 
 function hwAt(g, y) {

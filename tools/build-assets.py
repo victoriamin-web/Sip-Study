@@ -101,6 +101,7 @@ bg = shots['lemon'].copy()
 # drink list: take the Lemon row from a mockup where it is not selected
 paste(bg, shots['martini'], 28, 176, 300, 246)
 erase(bg, 366, 106, 712, 172, 10)      # drink name + sparkle
+erase(bg, 374, 204, 690, 302, 18)      # description (each drink has its own)
 erase(bg, 1034, 100, 1114, 134, 11)    # coins
 erase(bg, 1194, 100, 1298, 134, 12)    # clock
 erase(bg, 758, 150, 1004, 562, 13)     # the glass and its reflection

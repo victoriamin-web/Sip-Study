@@ -1,4 +1,4 @@
-import { DRINKS, TOPPINGS, MUSIC, POEM, MIN_DURATION, MAX_DURATION, DURATION_STEP, coinsFor, coinsForAbandon, byId } from './catalog.js';
+import { DRINKS, TOPPINGS, MUSIC, MIN_DURATION, MAX_DURATION, DURATION_STEP, coinsFor, coinsForAbandon, byId } from './catalog.js';
 import { SoundEngine } from './audio.js';
 import { Bar } from './bar.js';
 import { fitStage } from './fit.js';
@@ -106,7 +106,6 @@ function build() {
     timer.append(b);
   }
 
-  $('poem').textContent = POEM.join(' ');
   $('startBtn').addEventListener('click', start);
   $('pauseBtn').addEventListener('click', pauseResume);
   $('endBtn').addEventListener('click', end);
@@ -138,7 +137,13 @@ function render() {
     b.title = locked ? `${d.name}: unlock for ${d.price} coins` : d.name;
     if (on) $('selDrink').style.top = (Math.round((DRINK_ROWS[i][0] + DRINK_ROWS[i][1]) / 2) - 35) + 'px';
   });
-  $('drinkName').textContent = byId(DRINKS, drinkId).name;
+  const drink = byId(DRINKS, drinkId);
+  $('drinkName').textContent = drink.name;
+  const poem = $('poem');
+  if (poem.dataset.id !== drink.id) {
+    poem.dataset.id = drink.id;
+    poem.replaceChildren(...drink.poem.flatMap((line, i) => i ? [document.createElement('br'), line] : [line]));
+  }
 
   // toppings
   for (const t of TOPPINGS) {

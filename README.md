@@ -33,13 +33,13 @@ npm run dev
 
 - **Design**: the page follows the mockups in `design/`. It is drawn at a fixed size (1670 × 942) and scaled to fit the window. The frames, headings, drink icons and topping icons come straight from the mockup art; everything that changes (drink name, coins, clock, selected states, buttons, the drink itself) is live on top.
 - **Log in / Sign up**: email and password (8+ characters). "Forgot your password?" explains that resets aren't available yet.
-- **Drinks**: Lemon Sparkle, Peach Iced Tea, Sunset Martini, Margharita, Pinna Colada and Red Wine. Each shows its own glass on the bar.
+- **Drinks**: Lemon Sparkle, Peach Iced Tea, Sunset Martini, Margharita, Pinna Colada and Red Wine. Each shows its own glass on the bar and its own short three-line description under the name (in `public/catalog.js`).
 - **Sipping**: the liquid drains by volume in real time (cone and bowl glasses drop faster near the top, like a real glass). The surface sways gently, fizzy drinks have rising bubbles, and floating toppings ride down with the surface.
 - **Toppings**: cherry, whipped cream, chocolate shavings, vanilla ice cream, berries, orange slice, mint, blossom, cinnamon sticks and sparkles. Click to add or remove; they appear on the drink.
 - **BGM**: Library Afternoon, Rain on the Window, Evening Piano, Distant City Lights and Starlit Study. All are generated live with the Web Audio API (no audio files) and keep playing in a background tab. Click a track to play it; click it again to stop.
 - **Study Timer**: 1 h to 5 h. The clock in the top pill shows the chosen time, then counts down while you study. **Pause** becomes **Resume**; **End** finishes early.
-- **Coins**: finishing pays `coinsFor(minutes)`: 1h → 64, 2h → 144, 3h → 240, 4h → 352, 5h → 480. Ending early pays half rate for the minutes already studied.
-- **Unlocks**: Lemon Sparkle, Peach Iced Tea, cherry and whipped cream are free. Locked items are dimmed with their price; click one to unlock it.
+- **Coins**: 100 coins per hour of study (1h → 100 … 5h → 500). Ending early pays half rate (50 an hour) for the minutes already studied.
+- **Unlocks**: Lemon Sparkle, Red Wine, cherry and whipped cream are free. Peach Iced Tea costs 100, Sunset Martini 500, Margharita 500 and Pinna Colada 600. Locked items are dimmed with their price; click one to unlock it.
 - **Saving**: each user's coins, unlocks, choices (drink, toppings, music, timer) and **any drink in progress** are saved on the server. Log in from anywhere and carry on where you left off. A running timer keeps going while the tab is closed; a paused one stays paused.
 
 ## Security notes
@@ -53,7 +53,7 @@ npm run dev
 
 ```
 server.mjs              HTTP server, auth, API, persistence
-public/catalog.js       drinks, toppings, music, prices, coin formula (shared by browser and server)
+public/catalog.js       drinks (names, prices, descriptions), toppings, music, coin rate (shared by browser and server)
 public/bar.js           draws the drink: glass art, draining liquid, toppings, reflection
 public/audio.js         procedural music and sound effects
 public/app.js           main page logic

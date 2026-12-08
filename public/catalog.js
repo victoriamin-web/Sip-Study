@@ -1,19 +1,38 @@
 // Shared catalog: used by the browser *and* by the server (which owns prices
 // and validates every purchase), so there is one source of truth.
 
-export const POEM = [
-  'A golden sip of dusk—',
-  'where the last light lingers,',
-  'soft and slow, before the night.',
-];
-
+// Each drink has a short three-line description, shown under its name.
 export const DRINKS = [
-  { id: 'lemon',      name: 'Lemon Sparkle',  price: 0 },
-  { id: 'peach',      name: 'Peach Iced Tea', price: 0 },
-  { id: 'martini',    name: 'Sunset Martini', price: 150 },
-  { id: 'margarita',  name: 'Margharita',     price: 250 },
-  { id: 'pinacolada', name: 'Pinna Colada',   price: 400 },
-  { id: 'wine',       name: 'Red Wine',       price: 600 },
+  { id: 'lemon', name: 'Lemon Sparkle', price: 0, poem: [
+    'A golden sip of dusk—',
+    'where the last light lingers,',
+    'soft and slow, before the night.',
+  ] },
+  { id: 'peach', name: 'Peach Iced Tea', price: 100, poem: [
+    'Sun-warmed peach on ice—',
+    'a slow, amber afternoon',
+    'steeped in summer’s hush.',
+  ] },
+  { id: 'martini', name: 'Sunset Martini', price: 500, poem: [
+    'A sky poured into glass—',
+    'orange melting into rose,',
+    'one cherry for the sun.',
+  ] },
+  { id: 'margarita', name: 'Margharita', price: 500, poem: [
+    'Lime and a salted rim—',
+    'a bright breath of the coast,',
+    'cool against the heat.',
+  ] },
+  { id: 'pinacolada', name: 'Pinna Colada', price: 600, poem: [
+    'Coconut and cream—',
+    'pineapple sweet as the shore,',
+    'an island in a glass.',
+  ] },
+  { id: 'wine', name: 'Red Wine', price: 0, poem: [
+    'Deep as velvet dusk—',
+    'a slow and quiet warmth',
+    'for the long, late pages.',
+  ] },
 ];
 
 // Order matches the 5 x 2 grid on the page.
@@ -43,15 +62,15 @@ export const MIN_DURATION = 60;   // minutes
 export const MAX_DURATION = 300;  // minutes
 export const DURATION_STEP = 60;  // minutes: the timer offers 1 h ... 5 h
 
-// Longer sessions earn a bonus per minute: 1h -> 64, 2h -> 144, 3h -> 240, 4h -> 352, 5h -> 480.
+// 100 coins per hour of study: 1h -> 100, 2h -> 200 ... 5h -> 500.
+export const COINS_PER_HOUR = 100;
 export function coinsFor(minutes) {
-  const m = Math.max(0, minutes);
-  return Math.round(m * (1 + Math.max(0, m - 30) / 450));
+  return Math.round(Math.max(0, minutes) * COINS_PER_HOUR / 60);
 }
 
-// Ending early keeps half of the plain per-minute rate for the time sipped.
+// Ending early keeps half the rate for the time studied (50 coins per hour).
 export function coinsForAbandon(minutesSipped) {
-  return Math.floor(Math.max(0, minutesSipped) * 0.5);
+  return Math.floor(Math.max(0, minutesSipped) * COINS_PER_HOUR / 60 / 2);
 }
 
 export const STARTER = {

@@ -46,6 +46,10 @@ button:focus-visible { outline: 1px dashed #f0b483; outline-offset: 2px; }
   display: flex; align-items: center; gap: 20px;
 }
 .spark { width: 19px; height: 19px; fill: none; stroke: #eaa877; stroke-width: 1.4; filter: drop-shadow(0 0 3px rgba(255, 170, 100, .6)); }
+.poem {
+  left: 385px; top: 207px; margin: 0; white-space: nowrap;
+  font-size: 23px; line-height: 30px; font-style: italic; color: #f1d3b6; letter-spacing: .2px;
+}
 .pill span { top: 100px; height: 34px; line-height: 34px; font-size: 25px; color: #f5dcc4; letter-spacing: .3px; }
 .coins { left: 1043px; }
 .clock { left: 1203px; font-variant-numeric: tabular-nums; }

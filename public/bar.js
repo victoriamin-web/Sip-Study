@@ -9,7 +9,7 @@ const SPRITE = { x: 700, y: 140 }; // where the glass images were cut from
 // Interior of each glass: centre x, half-width profile [y, hw] from the top
 // of the inside down to the bottom of the liquid, the full surface line, and
 // garnish areas that must never be erased.
-const GLASSES = {
+export const GLASSES = {
   lemon: {
     cx: 855, flat: true, full: 262, base: 498, fizz: 1,
     profile: [[232, 61], [476, 54]],
@@ -34,7 +34,10 @@ const GLASSES = {
   margarita: {
     cx: 845, flat: false, full: 240, base: 515, fizz: 0.3,
     profile: [[228, 98], [250, 94], [265, 86], [278, 72], [288, 58], [296, 46], [304, 41], [320, 39], [335, 34], [350, 24], [358, 11], [362, 2]],
-    keep: [[937, 222, 43]], surface: '#f6f0a8', deep: '#d0c45a',
+    keep: [], surface: '#f6f0a8', deep: '#d0c45a',
+    // the salted rim is an oval; its front half passes in front of the drink and the lime
+    rim: { cx: 845.5, cy: 240, rx: 112.5, ry: 27 },
+    lime: { x: 948, y: 224, r: 47 }, // the lime wheel sitting in the rim, behind its front edge
     cherry: { x: 742, y: 225, rot: -20 },
     right: { behind: true, cinnamon: [998, 196, 58, -18], orange: [996, 244, 60, 18], mint: [893, 198, 48, -12], flower: [982, 172, 38, 0] },
   },
@@ -99,12 +102,14 @@ export class Bar {
     // ice and peach slices lifted out of the glass art (see tools/build-assets.py)
     this.parts = await fetch('/img/parts.json').then(r => r.json());
     await Promise.all(Object.values(this.parts).flat().map(async p => { p.img = await loadImage(p.src); }));
-    for (const g of Object.values(GLASSES)) {
+    for (const [id, g] of Object.entries(GLASSES)) {
       g.bottom = g.profile[g.profile.length - 1][0];
       // toppings come to rest where the glass is still wide enough to hold them
       g.restY = g.bottom - 2;
       for (let y = g.bottom; y > g.full; y--) if (hwAt(g, y) >= 24) { g.restY = y; break; }
       g.inside = insidePath(g);
+      g.walls = findWalls(g, this.images[`glass-${id}`]);
+      if (g.rim) Object.assign(g, rimShapes(g));
     }
   }
 
@@ -189,7 +194,9 @@ export class Bar {
     const top = g.profile[0][0];
     // cut a hair below the art's own surface so the sway never shows a gap
     const surfY = level + (g.flat ? 3 : 1);
-    const hwS = hwAt(g, surfY);
+    // the drink empties right up to the glass walls found in the art
+    const wl = (y) => wallX(g, y, -1), wr = (y) => wallX(g, y, 1);
+    const sx = (wl(surfY) + wr(surfY)) / 2, hwS = (wr(surfY) - wl(surfY)) / 2;
     const ry = g.flat ? 0 : Math.max(1.5, hwS * 0.13) * (1 + 0.05 * Math.sin(t * 1.1));
     // a slow, gentle tilt plus small ripples
     const tilt = g.flat ? 1.7 * Math.sin(t * 0.9) + 0.5 * Math.sin(t * 1.9 + 1)
@@ -198,15 +205,15 @@ export class Bar {
     const path = new Path2D();
     const steps = [];
     for (let y = top; y <= surfY; y += 2) steps.push(y);
-    path.moveTo(g.cx - hwAt(g, top) - ox, top - oy);
-    for (const y of steps) path.lineTo(g.cx - hwAt(g, y) - ox, y - oy);
+    path.moveTo(wl(top) - ox, top - oy);
+    for (const y of steps) path.lineTo(wl(y) - ox, y - oy);
     // the surface edge, left to right
     const n = Math.max(2, Math.round(hwS * 2 / 3));
     const surfPts = [];
     for (let i = 0; i <= n; i++) {
-      const x = g.cx - hwS + (2 * hwS * i) / n;
+      const x = sx - hwS + (2 * hwS * i) / n;
       let y;
-      const u = (x - g.cx) / hwS;
+      const u = (x - sx) / hwS;
       if (g.flat) {
         y = surfY + Math.round(tilt * u + 0.7 * Math.sin(x * 0.11 + t * 1.7) + 0.4 * Math.sin(x * 0.047 - t * 1.1));
       } else {
@@ -215,7 +222,7 @@ export class Bar {
       surfPts.push([x, y]);
       path.lineTo(x - ox, y - oy);
     }
-    for (let i = steps.length - 1; i >= 0; i--) path.lineTo(g.cx + hwAt(g, steps[i]) - ox, steps[i] - oy);
+    for (let i = steps.length - 1; i >= 0; i--) path.lineTo(wr(steps[i]) - ox, steps[i] - oy);
     path.closePath();
 
     const E = this.empty.getContext('2d');
@@ -232,26 +239,41 @@ export class Bar {
     E.fillStyle = 'rgba(255, 240, 220, 0.08)';
     E.fillRect(Math.round(g.cx + hwTop * 0.66 - ox), top - oy, 3, surfY - top);
     E.restore();
+    // the part of a lime wheel the drink hid comes back, seen through the glass:
+    // rebuilt from the opposite side of the wheel, which looks the same
+    if (g.limeHidden) {
+      E.save();
+      E.clip(path);
+      E.clip(g.limeHidden);
+      E.globalAlpha = 0.85;
+      E.translate(g.lime.x - ox, g.lime.y - oy);
+      E.rotate(Math.PI);
+      E.drawImage(this.images[`glass-${this.drinkId}`], SPRITE.x - g.lime.x, SPRITE.y - g.lime.y);
+      E.restore();
+    }
     // garnish stays
     E.globalCompositeOperation = 'destination-out';
     for (const [x, y, r] of g.keep) { E.beginPath(); E.arc(x - ox, y - oy, r, 0, Math.PI * 2); E.fill(); }
+    if (g.keepShape) E.fill(g.keepShape);
+    if (g.keepMask) E.drawImage(g.keepMask, 0, 0);
     E.globalCompositeOperation = 'source-over';
     L.drawImage(this.empty, 0, 0);
 
-    // the surface itself
+    // the surface itself, fading out with the last sip
     L.save();
+    const last = smoothstep(0, 0.02, f);
     if (g.flat) {
       L.fillStyle = g.surface;
       for (let i = 0; i < surfPts.length - 1; i++) {
         const [x, y] = surfPts[i];
         const w = surfPts[i + 1][0] - x + 0.5;
-        L.globalAlpha = 0.85; L.fillRect(x - ox, y - oy, w, 3);
-        L.globalAlpha = 0.55; L.fillStyle = '#fffbe8'; L.fillRect(x - ox, y - oy, w, 1);
+        L.globalAlpha = 0.85 * last; L.fillRect(x - ox, y - oy, w, 3);
+        L.globalAlpha = 0.55 * last; L.fillStyle = '#fffbe8'; L.fillRect(x - ox, y - oy, w, 1);
         L.fillStyle = g.surface;
       }
     } else {
       // the surface ellipse, sheared by the tilt
-      L.translate(g.cx - ox, surfY - oy);
+      L.translate(sx - ox, surfY - oy);
       L.transform(1, tilt / hwS, 0, 1, 0, 0);
       L.beginPath();
       L.ellipse(0, 0, hwS, ry, 0, 0, Math.PI * 2);
@@ -259,14 +281,21 @@ export class Bar {
       const grd = L.createLinearGradient(0, -ry, 0, ry);
       grd.addColorStop(0, g.surface); grd.addColorStop(1, g.deep);
       // when full, let the painted surface show through
-      L.globalAlpha = 0.3 + 0.45 * Math.min(1, (1 - f) / 0.06);
+      L.globalAlpha = (0.3 + 0.45 * Math.min(1, (1 - f) / 0.06)) * last;
       L.fillStyle = grd; L.fill();
-      L.globalAlpha = 0.8; L.strokeStyle = '#fff2dc'; L.lineWidth = 1.5;
+      L.globalAlpha = 0.8 * last; L.strokeStyle = '#fff2dc'; L.lineWidth = 1.5;
       L.beginPath();
       L.ellipse(0, 0, hwS - 1, ry - 0.5, 0, Math.PI * 1.08, Math.PI * 1.92);
       L.stroke();
     }
     L.restore();
+    // the front of the rim stays in front of the drink
+    if (g.rimFront) {
+      L.save();
+      L.clip(g.rimFront);
+      L.drawImage(this.images[`glass-${this.drinkId}`], SPRITE.x - ox, SPRITE.y - oy);
+      L.restore();
+    }
   }
 
   _bubbles(L, g, surfY, t) {
@@ -532,6 +561,98 @@ function trim(img) {
   const w = x1 - x0 + 1, h = y1 - y0 + 1, out = mk(w, h);
   out.getContext('2d').drawImage(c, x0, y0, w, h, 0, 0, w, h);
   return { img: out, w, h, rgb };
+}
+
+// The inside edge of the glass walls, read from the glass art: for each row,
+// the outer edge of the glass (its opaque outline) plus the wall's own
+// thickness. Searched only near the traced profile, so garnish is ignored.
+const WALL = 6; // px from the outer edge of the outline to the drink
+function findWalls(g, sprite) {
+  const c = mk(sprite.width, sprite.height), x = c.getContext('2d');
+  x.drawImage(sprite, 0, 0);
+  const a = x.getImageData(0, 0, c.width, c.height).data, W = c.width;
+  const top = g.profile[0][0], bottom = g.bottom, n = bottom - top + 1;
+  const opaque = (sx, sy) => sx >= 0 && sx < W && sy >= 0 && sy < c.height && a[(sy * W + sx) * 4 + 3] > 128;
+  // the first step from clear to glass, coming in from outside; a window that
+  // starts inside garnish only counts once it has passed through clear
+  const edgeIn = (from, to, sy) => {
+    const dir = Math.sign(to - from);
+    let clear = false;
+    for (let sx = from; sx !== to + dir; sx += dir) {
+      if (!opaque(sx, sy)) clear = true;
+      else if (clear) return sx;
+    }
+    return null;
+  };
+  // how far the wall sits outside the traced profile on each side, per row (null = unreadable)
+  const DL = [], DR = [];
+  for (let i = 0; i < n; i++) {
+    const y = top + i, sy = y - SPRITE.y, hw = hwAt(g, y);
+    const hl = Math.round(g.cx - hw - SPRITE.x), hr = Math.round(g.cx + hw - SPRITE.x);
+    const l = edgeIn(hl - 44, hl + 4, sy), r = edgeIn(hr + 44, hr - 4, sy);
+    DL.push(l === null ? null : (g.cx - hw) - (l + WALL + SPRITE.x));
+    DR.push(r === null ? null : (r - WALL + SPRITE.x + 1) - (g.cx + hw));
+  }
+  const median = (v) => { const s = v.filter(x => x !== null).sort((p, q) => p - q); return s.length ? s[s.length >> 1] : null; };
+  const settle = (D) => {
+    // straight-sided glasses: one offset for the whole wall; curved ones: a running median
+    const out = g.flat ? D.map(() => median(D)) : D.map((_, i) => median(D.slice(Math.max(0, i - 4), i + 5)));
+    for (let i = 0; i < n; i++) if (out[i] === null) { // unreadable: take the nearest reading
+      for (let k = 1; k < n; k++) {
+        if (i + k < n && out[i + k] !== null) { out[i] = out[i + k]; break; }
+        if (i - k >= 0 && out[i - k] !== null) { out[i] = out[i - k]; break; }
+      }
+    }
+    return out.map(v => v ?? 0);
+  };
+  const dL = settle(DL), dR = settle(DR);
+  const L = new Float32Array(n), R = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const hw = hwAt(g, top + i); L[i] = g.cx - hw - dL[i]; R[i] = g.cx + hw + dR[i]; }
+  return { top, L, R };
+}
+
+// Shapes for a glass with an oval rim (see GLASSES.margarita):
+// rimFront: the front half of the salted rim band, kept and drawn over the drink;
+// keepShape: what the drain must not erase (the rim band and the visible lime);
+// limeHidden: the part of the lime wheel behind the front of the rim, below it.
+function rimShapes(g) {
+  const { cx, cy, rx, ry } = g.rim, ox = ORIGIN.x, oy = ORIGIN.y;
+  const edge = (a, b, from, to) => { // points along the lower half of an ellipse
+    const pts = [];
+    for (let i = 0; i <= 48; i++) { const t = from + (to - from) * i / 48; pts.push([cx + a * Math.cos(t) - ox, cy + b * Math.sin(t) - oy]); }
+    return pts;
+  };
+  const rimFront = new Path2D();
+  const outer = edge(rx + 4, ry + 7, -0.25, Math.PI + 0.25), inner = edge(rx - 10, ry - 5, Math.PI + 0.25, -0.25);
+  [...outer, ...inner].forEach(([x, y], i) => i ? rimFront.lineTo(x, y) : rimFront.moveTo(x, y));
+  rimFront.closePath();
+  const keepShape = new Path2D();
+  keepShape.addPath(rimFront);
+  let limeHidden = null;
+  if (g.lime) {
+    const { x, y, r } = g.lime;
+    // the lime above the front rim: its circle, cut along the rim's inner edge
+    const above = new Path2D();
+    const pts = edge(rx - 10, ry - 5, -0.25, Math.PI + 0.25);
+    above.moveTo(0, 0); above.lineTo(CW, 0); above.lineTo(CW, pts[0][1]);
+    for (const [px, py] of pts) above.lineTo(px, py);
+    above.lineTo(0, pts[pts.length - 1][1]); above.closePath();
+    const c = mk(), k = c.getContext('2d'); // keepShape must be a single path, so rasterise it
+    k.fillStyle = '#000';
+    k.save(); k.clip(above); k.beginPath(); k.arc(x - ox, y - oy, r, 0, Math.PI * 2); k.fill(); k.restore();
+    k.fill(rimFront);
+    limeHidden = new Path2D();
+    limeHidden.arc(x - ox, y - oy, r, 0, Math.PI * 2);
+    return { rimFront, keepShape: null, keepMask: c, limeHidden };
+  }
+  return { rimFront, keepShape, limeHidden };
+}
+
+function wallX(g, y, side) {
+  const w = g.walls;
+  if (!w) return g.cx + side * hwAt(g, y);
+  const i = Math.min(w.L.length - 1, Math.max(0, Math.round(y - w.top)));
+  return side < 0 ? w.L[i] : w.R[i];
 }
 
 function hwAt(g, y) {

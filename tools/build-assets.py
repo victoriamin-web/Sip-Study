@@ -138,6 +138,13 @@ WEDGE = [(874, 215), (886, 199), (896, 189), (910, 183), (930, 183), (948, 188),
          (917, 230), (912, 240), (904, 246), (894, 250), (886, 249), (880, 240), (875, 228)]
 MINT = [(828, 194), (846, 201), (855, 212), (857, 222), (869, 217), (898, 216), (898, 222), (889, 237),
         (881, 247), (870, 250), (854, 251), (826, 248), (810, 236), (809, 229), (825, 226), (826, 210)]
+# Sunset Martini / Pinna Colada: the fruit on the rim, traced from the art
+MART_CHERRY = [(733, 200), (742, 190), (756, 184), (778, 182), (793, 186), (801, 196), (802, 210), (797, 220),
+               (788, 228), (778, 236), (768, 245), (756, 248), (744, 244), (736, 234), (731, 218)]
+PINA_CHERRY = [(836, 200), (845, 194), (858, 193), (868, 197), (874, 206), (875, 218), (873, 224), (871, 226),
+               (867, 230), (860, 233), (851, 233), (845, 230), (840, 226), (837, 224), (834, 218), (832, 210)]
+PINEAPPLE = [(853, 170), (880, 168), (905, 170), (925, 178), (942, 190), (952, 203), (957, 215), (956, 224),
+             (945, 236), (930, 250), (915, 262), (902, 262), (900, 224), (874, 222), (866, 212), (860, 195)]
 PARTS = {
     # region: the top of the drink where the ice floats; it moves as one piece.
     'lemon': {'mode': 'region', 'region': (806, 244, 906, 336), 'keep': [], 'fruit': [],
@@ -150,6 +157,11 @@ PARTS = {
                    (821, 385), (828, 374), (846, 372), (862, 360), (875, 344)],
               ]},
     # white: crushed ice on top, picked out by colour
+    # garnish only: the rim fruit is saved on its own and drawn over the drink
+    'martini': {'mode': 'garnish', 'garnish': [('poly', MART_CHERRY)]},
+    # (224, 227): the glass's front rim line crosses the cherry there; those rows
+    # are filled in from the cherry above and below, as the rest of the line drains away
+    'pinacolada': {'mode': 'garnish', 'garnish': [('poly', PINA_CHERRY, (224, 227)), ('poly', PINEAPPLE)]},
     'margarita': {'mode': 'white', 'fill': (785, 229, 905, 257), 'keep': [(937, 222, 45)], 'objects': [('ice', None)]},
 }
 parts_manifest = {}
@@ -269,6 +281,22 @@ def split_parts(k, rgb, alpha):
     cfg = PARTS[k]
     if cfg['mode'] == 'region':
         return split_region(k, rgb, alpha)
+    if cfg['mode'] == 'garnish':
+        h, w = rgb.shape[:2]
+        yy, xx = np.mgrid[0:h, 0:w]
+        px, py = xx + GX0 + 0.5, yy + GY0 + 0.5
+        parts_manifest[k] = []
+        for i, (_, spec, *mend) in enumerate(cfg['garnish']):
+            src = rgb
+            if mend:
+                (m0, m1), src = mend[0], rgb.copy()
+                above, below = src[m0 - 1 - GY0], src[m1 + 1 - GY0]
+                for y in range(m0, m1 + 1):
+                    t = (y - m0 + 1) / (m1 - m0 + 2)
+                    src[y - GY0] = above * (1 - t) + below * t
+            al = feather(poly_mask(spec, px, py), 0.6) * alpha
+            parts_manifest[k].append(save_part(k, 'garnish', i, src, al))
+        return rgb
     h, w = rgb.shape[:2]
     yy, xx = np.mgrid[0:h, 0:w]
     px, py = xx + GX0, yy + GY0

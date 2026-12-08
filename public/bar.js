@@ -30,7 +30,8 @@ export const GLASSES = {
   martini: {
     cx: 876, flat: false, full: 237, base: 515, fizz: 0,
     profile: [[220, 108], [358, 3]],
-    keep: [[783, 196, 32], [772, 168, 16]], surface: '#ffbd7a', deep: '#e0662a',
+    keep: [], surface: '#ffbd7a', deep: '#e0662a', // the art's cherry is drawn over the drink (parts.json)
+    noWall: { L: [220, 249] }, // the cherry hides the left wall here; use the reading below it
     cherry: { x: 814, y: 184, rot: 14, behind: true }, // next to the cherry already in the art
     right: { behind: false, cinnamon: [974, 194, 72, -6], orange: [1002, 214, 70, 20], mint: [956, 210, 54, -10], flower: [1016, 184, 40, 0] },
   },
@@ -47,7 +48,8 @@ export const GLASSES = {
   pinacolada: {
     cx: 842, flat: false, full: 228, base: 515, fizz: 0,
     profile: [[219, 56], [245, 50], [268, 48], [300, 57], [330, 65], [350, 60], [370, 45], [388, 28], [400, 13], [406, 2]],
-    keep: [[838, 204, 22], [822, 172, 20], [898, 190, 48]], surface: '#fff4dc', deep: '#eecb8a',
+    keep: [], surface: '#fff4dc', deep: '#eecb8a', // the cherry and pineapple are drawn over the drink (parts.json)
+    noWall: { R: [219, 264] }, // the pineapple hides the right wall here; use the reading below it
     cherry: { x: 814, y: 200, rot: -16, behind: true }, // next to the cherry already in the art
     right: { behind: true, cinnamon: [946, 168, 62, -8], orange: [952, 236, 60, 18], mint: [866, 214, 44, 0, 'front'], flower: [964, 198, 38, 0] },
   },
@@ -276,6 +278,9 @@ export class Bar {
     E.save();
     E.clip(path);
     E.drawImage(this.images.bg, ox, oy, CW, CH, 0, 0, CW, CH);
+    // toppings tucked behind the glass show through where it is now empty
+    if (g.cherry.behind && this.toppings.includes('cherry')) this._cherry(E, g);
+    if (g.right.behind) this._rightGarnish(E, g, false);
     E.fillStyle = 'rgba(255, 226, 196, 0.06)';
     E.fillRect(0, 0, CW, CH);
     // glass highlights: a soft streak near the left wall, a thin one on the right
@@ -623,8 +628,10 @@ function findWalls(g, sprite) {
     const y = top + i, sy = y - SPRITE.y, hw = hwAt(g, y);
     const hl = Math.round(g.cx - hw - SPRITE.x), hr = Math.round(g.cx + hw - SPRITE.x);
     const l = edgeIn(hl - 44, hl + 4, sy), r = edgeIn(hr + 44, hr - 4, sy);
-    DL.push(l === null ? null : (g.cx - hw) - (l + WALL + SPRITE.x));
-    DR.push(r === null ? null : (r - WALL + SPRITE.x + 1) - (g.cx + hw));
+    // rows where garnish hides the wall count as unreadable
+    const hidden = (side) => g.noWall?.[side] && y >= g.noWall[side][0] && y <= g.noWall[side][1];
+    DL.push(l === null || hidden('L') ? null : (g.cx - hw) - (l + WALL + SPRITE.x));
+    DR.push(r === null || hidden('R') ? null : (r - WALL + SPRITE.x + 1) - (g.cx + hw));
   }
   const median = (v) => { const s = v.filter(x => x !== null).sort((p, q) => p - q); return s.length ? s[s.length >> 1] : null; };
   const settle = (D) => {

@@ -9,7 +9,8 @@ The mockups are the source of truth for the look. This script:
     against the clean background, with its ice, fruit and garnish as parts.
 
 Run from the repo root:  python3 tools/build-assets.py   (needs Pillow, numpy)
-then python3 tools/new-drinks.py, which adds the drinks that have no mockup.
+then python3 tools/new-drinks.py, which adds the drinks that have no mockup,
+and python3 tools/login-scene.py, which paints the log-in page's background.
 """
 import json
 import os
@@ -75,17 +76,6 @@ def blur(a, r):
     im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
     return np.asarray(im.filter(ImageFilter.GaussianBlur(r))).astype(np.float32)
 
-
-# ------------------------------------------------------------------ login --
-lg = load('login.webp', size=(1671, 941))
-erase(lg, 1000, 218, 1128, 266, 1)    # "Log In" tab
-erase(lg, 1222, 218, 1366, 266, 2)    # "Sign Up" tab
-erase(lg, 950, 264, 1426, 280, 3)     # tab underline (drawn live)
-erase(lg, 1024, 350, 1110, 388, 4)    # "Email" placeholder
-erase(lg, 1024, 440, 1140, 476, 5)    # "Password" placeholder
-erase(lg, 1366, 438, 1414, 478, 6)    # eye icon
-erase(lg, 1132, 548, 1248, 596, 7)    # button label
-save(lg, OUT('login-bg.webp'))
 
 # ------------------------------------------------------------------- main --
 DRINKS = [  # id, mockup, horizontal offset vs. the lemon mockup

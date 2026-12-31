@@ -1,7 +1,4 @@
-import { fitStage } from './fit.js';
-
 const $ = id => document.getElementById(id);
-fitStage($('stage'));
 
 let mode = 'login';
 const form = $('auth'), email = $('email'), pass = $('password'), submit = $('submit'), msg = $('msg');
@@ -18,9 +15,7 @@ function setMode(m) {
     t.classList.toggle('active', on);
     t.setAttribute('aria-selected', String(on));
   }
-  const ind = $('tab-ind');
-  ind.style.left = m === 'login' ? '963px' : '1193px';
-  ind.style.width = m === 'login' ? '199px' : '221px';
+  $('tabs').classList.toggle('second', m === 'signup');
   submit.textContent = m === 'login' ? 'Log In' : 'Sign Up';
   pass.autocomplete = m === 'login' ? 'current-password' : 'new-password';
   say('');

@@ -66,8 +66,9 @@ design/                 the design mockups
 tools/build-assets.py   rebuilds public/img/ from design/ (needs Python, Pillow, numpy)
 tools/new-drinks.py     draws the drinks that have no mockup (run after build-assets.py)
 tools/icons.py          makes the list icons from the drinks' own art (used by both)
+tools/login-scene.py    paints the bar behind the log-in page (run last)
 ```
 
 ## Changing the art
 
-The images in `public/img/` are made from the mockups in `design/`. To change the look, update a mockup (same size and layout) and run `python3 tools/build-assets.py`, then `python3 tools/new-drinks.py` (which draws the Espresso Martini, Old Fashioned and Kir Royale, which have no mockup, and a more detailed Sunset Martini). If a mockup's layout moves, update the coordinates in that script, in `public/styles.css`/`public/app.js` (positions of rows and buttons) and in `public/bar.js` (each glass's inside shape).
+The images in `public/img/` are made from the mockups in `design/`. To change the look, update a mockup (same size and layout) and run `python3 tools/build-assets.py`, then `python3 tools/new-drinks.py` (which draws the Espresso Martini, Old Fashioned and Kir Royale, which have no mockup, and a more detailed Sunset Martini) and `python3 tools/login-scene.py` (the log-in page's background, which no longer follows `design/login.webp`). If a mockup's layout moves, update the coordinates in that script, in `public/styles.css`/`public/app.js` (positions of rows and buttons) and in `public/bar.js` (each glass's inside shape).

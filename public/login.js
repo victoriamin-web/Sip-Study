@@ -1,7 +1,9 @@
 import { fitStage } from './fit.js';
+import { startLights } from './login-lights.js';
 
 const $ = id => document.getElementById(id);
 fitStage($('stage'));
+startLights($('lights'), $('stage'));
 
 let mode = 'login';
 const form = $('auth'), email = $('email'), pass = $('password'), submit = $('submit'), msg = $('msg');

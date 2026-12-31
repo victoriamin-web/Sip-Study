@@ -9,6 +9,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
 /* an out-of-focus bar, filling the window whatever its shape (tools/login-bar.py) */
 .bar { position: fixed; inset: 0; background: url(/img/login-bg.webp) 50% 50% / cover no-repeat; }
+#lights { position: absolute; inset: 0; width: 100%; height: 100%; } /* drifting specks of light (login-lights.js) */
 
 /* The page is drawn at a fixed size and scaled to fit the window. */
 .stage {

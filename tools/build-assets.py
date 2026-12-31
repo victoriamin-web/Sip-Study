@@ -9,6 +9,7 @@ The mockups are the source of truth for the look. This script:
     against the clean background, with its ice, fruit and garnish as parts.
 
 Run from the repo root:  python3 tools/build-assets.py   (needs Pillow, numpy)
+then python3 tools/new-drinks.py, which adds the drinks that have no mockup.
 """
 import json
 import os

@@ -8,7 +8,7 @@ const stage = $('stage');
 fitStage(stage);
 
 // Positions on the stage (they follow the background art).
-const DRINK_ROWS = [[182, 240], [242, 302], [303, 363], [364, 425], [426, 486], [487, 546]];
+const DRINK_ROWS = [[182, 240], [242, 302], [303, 363], [364, 425], [426, 486], [487, 546], [548, 608], [609, 669], [670, 730]];
 const HOUR_Y = [217, 270, 324, 380, 434];
 const BGM_Y = [643.5, 685, 726, 768, 810];
 
@@ -30,6 +30,7 @@ async function api(method, url, body) {
 }
 
 function apply(state) {
+  state.prefs = { ...state.prefs, ...unsaved }; // keep choices still on their way to the server
   S.me = state;
   S.receivedAt = Date.now();
   render();
@@ -49,13 +50,18 @@ function remainingMs() {
   return a ? Math.max(0, a.durationMin * 60e3 - elapsedMs()) : prefs().durationMin * 60e3;
 }
 
-let saveTimer = null;
+let saveTimer = null, unsaved = {};
 function savePrefs(patch) {
   Object.assign(S.me.prefs, patch);
+  Object.assign(unsaved, patch);
   render();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    api('PUT', '/api/prefs', S.me.prefs).then(r => { S.me.prefs = r.prefs; render(); }).catch(e => toast(e.message));
+    const sent = { ...unsaved };
+    const settle = () => { for (const k in sent) if (unsaved[k] === sent[k]) delete unsaved[k]; };
+    api('PUT', '/api/prefs', S.me.prefs)
+      .then(r => { settle(); S.me.prefs = { ...r.prefs, ...unsaved }; render(); })
+      .catch(e => { settle(); toast(e.message); });
   }, 250);
 }
 
@@ -69,6 +75,10 @@ function build() {
     b.style.top = top + 'px'; b.style.height = (bottom - top) + 'px';
     b.innerHTML = `<span class="sr-only">${d.name}</span>`;
     b.addEventListener('click', () => chooseDrink(d));
+    if (i > 5) { // no mockup row for these: icon, name and line are live, under the highlight
+      const c = Math.round((top + bottom) / 2);
+      $('selDrink').insertAdjacentHTML('beforebegin', `<img class="row-icon" src="/img/icon-${d.id}.png" alt="" style="top:${c - 34}px"><span class="row-name${d.name.length > 14 ? ' long' : ''}" aria-hidden="true" style="top:${c - 20}px">${d.name}</span><i class="row-line" style="top:${bottom}px"></i>`);
+    }
     list.append(b);
   });
 
@@ -304,6 +314,7 @@ async function complete() {
     apply(r);
     sfx('done');
     setTimeout(() => sfx('coin'), 500);
+    await new Promise(res => setTimeout(res, 2000)); // a moment to see the empty glass
     await ask({ title: 'Cheers!', text: `You finished your ${name}. +${fmtInt(r.reward.coins)} coins for ${r.reward.minutes / 60} h of study.`, ok: 'Pour another' });
     bar.set({ level: 1 });
   } catch (e) {
@@ -318,7 +329,7 @@ async function complete() {
 function loop(now) {
   if (S.me) {
     const a = active();
-    const level = a ? remainingMs() / (a.durationMin * 60e3) : 1;
+    const level = a ? remainingMs() / (a.durationMin * 60e3) : S.completing ? 0 : 1; // stays empty until the message is closed
     bar.set({ level, moving: !!a && !a.pausedAt });
     bar.frame(now / 1000);
   }

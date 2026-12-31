@@ -37,7 +37,12 @@ button:focus-visible { outline: 1px dashed #f0b483; outline-offset: 2px; }
   font-size: 15px; font-style: italic; color: #f2c79c; letter-spacing: .3px;
 }
 .price svg { width: 11px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.6; }
-.logout { left: 35px; top: 728px; width: 257px; height: 34px; font-size: 19px; font-style: italic; color: #c39276; }
+/* drinks without a mockup row: drawn live, under the highlight */
+.row-icon { left: 30px; width: 64px; height: 68px; }
+.row-name { left: 132px; height: 40px; line-height: 40px; font-size: 24.5px; color: #f7dcc3; white-space: nowrap; }
+.row-name.long { font-size: 22.5px; letter-spacing: -.2px; }
+.row-line { left: 106px; width: 174px; height: 1px; background: linear-gradient(90deg, transparent, rgba(214, 112, 52, .55) 25%, rgba(214, 112, 52, .5) 70%, transparent); }
+.logout { left: 35px; top: 733px; width: 257px; height: 34px; font-size: 19px; font-style: italic; color: #c39276; }
 .logout:hover { color: #f0c9a6; }
 
 /* -------------------------------------------------------- the bar ---- */

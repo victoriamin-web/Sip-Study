@@ -33,6 +33,21 @@ export const DRINKS = [
     'a slow and quiet warmth',
     'for the long, late pages.',
   ] },
+  { id: 'espresso', name: 'Espresso Martini', price: 700, poem: [
+    'Midnight under cream—',
+    'three dark beans for luck,',
+    'and one more chapter.',
+  ] },
+  { id: 'oldfashioned', name: 'Old Fashioned', price: 800, poem: [
+    'Amber over ice—',
+    'a curl of orange, a low lamp,',
+    'time taken slowly.',
+  ] },
+  { id: 'kir', name: 'Kir Royale', price: 900, poem: [
+    'Champagne, blushing rose—',
+    'a berry sinks through the stars,',
+    'here’s to the finish.',
+  ] },
 ];
 
 export const MUSIC = [

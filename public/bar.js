@@ -47,6 +47,23 @@ export const GLASSES = {
     profile: [[202, 52], [230, 66], [260, 74], [280, 76], [300, 72], [320, 64], [340, 52], [352, 36], [360, 18], [364, 2]],
     keep: [], surface: '#b8343f', deep: '#5c0714',
   },
+  // drawn by tools/new-drinks.py. exact: the profile is the true wall, no need to find it in the art;
+  // ry: how round the surface looks (its height / half-width)
+  espresso: { // a coupe with a cap of foam (px thick) and coffee beans
+    cx: 855, flat: false, full: 252, base: 515, fizz: 0, exact: true, ry: 0.145, foam: 9,
+    profile: [[230, 88], [244, 88.5], [256, 87], [268, 83], [280, 75.5], [290, 66], [299, 54], [307, 40], [313, 26], [317, 14], [320, 3]],
+    keep: [], surface: '#e3b27c', deep: '#b97a45',
+  },
+  oldfashioned: { // whisky on one big block of ice
+    cx: 855, flat: true, full: 352, base: 498, fizz: 0, exact: true, ry: 0.17,
+    profile: [[322, 75], [458, 68], [466, 60]],
+    keep: [], surface: '#ffc06a', deep: '#c65a12',
+  },
+  kir: { // a champagne flute with a raspberry
+    cx: 855, flat: false, full: 190, base: 515, fizz: 0.9, exact: true, ry: 0.17,
+    profile: [[164, 28], [190, 31], [220, 33.5], [255, 34.5], [290, 33], [318, 28.5], [338, 22.5], [354, 15], [366, 8], [374, 3]],
+    keep: [], surface: '#ffc09a', deep: '#f0696e',
+  },
 };
 
 function loadImage(src) {
@@ -90,7 +107,7 @@ export class Bar {
     for (const [id, g] of Object.entries(GLASSES)) {
       g.bottom = g.profile[g.profile.length - 1][0];
       g.inside = insidePath(g);
-      g.walls = findWalls(g, this.images[`glass-${id}`]);
+      if (!g.exact) g.walls = findWalls(g, this.images[`glass-${id}`]);
       if (g.rim) Object.assign(g, rimShapes(g));
     }
   }
@@ -114,6 +131,7 @@ export class Bar {
     const surfY = surfaceAt(g, f);
     this._drain(L, g, surfY, t, f); // the surface always sways, even when full
     this._parts(L, g, surfY, t, f);
+    this._floaters(L, g, surfY, t, f);
     if (g.fizz) this._bubbles(L, g, surfY, t);
     for (const p of this.parts?.[this.drinkId] || []) { // rim garnish painted in the art
       if (p.kind === 'garnish') L.drawImage(p.img, p.x - ORIGIN.x, p.y - ORIGIN.y);
@@ -188,6 +206,109 @@ export class Bar {
     L.restore();
   }
 
+  // Things that ride the surface in the newer drinks: one big block of ice,
+  // coffee beans on the foam, a raspberry. They end up on the bottom.
+  _floaters(L, g, surfY, t, f) {
+    const ox = ORIGIN.x, oy = ORIGIN.y, list = this.parts?.[this.drinkId] || [];
+    const still = Math.min(1, (1 - f) / 0.08), bottom = g.bottom;
+    const hwS = hwAt(g, surfY), ry = hwS * (g.ry || 0.13);
+    const restAt = need => { for (let y = bottom; y > g.full; y--) if (hwAt(g, y) >= need) return y; return bottom; };
+    L.save();
+    L.imageSmoothingEnabled = false;
+    for (const p of list) {
+      if (p.kind === 'dry' && f < 0.04) {                   // the last film of drink on the floor of the glass
+        L.globalAlpha = 1 - smoothstep(0, 0.04, f);
+        L.drawImage(p.img, p.x - ox, p.y - oy);
+        L.globalAlpha = 1;
+      } else if (p.kind === 'cube') {
+        // drawn in stages: the block gets smaller and rounder, dry above the
+        // surface and tinted by the drink below it, and is gone by the last sip
+        const n = p.rows.length, i = Math.min(n - 1, Math.max(0, Math.round((1 - f) * (n - 1)))), k = 1 - i / (n - 1);
+        const a = smoothstep(0, 0.1, f);
+        if (a <= 0) continue;
+        const [r0, r1] = p.rows[i], h = r1 - r0, size = 17 + 61 * k;
+        const water = surfY + ry * 0.45, bob = Math.sin(t * 0.8) * 1.2 * still;
+        const floor = bottom - 8 + 9;                       // it stands on the bottom once the drink is shallow
+        const y = Math.round(Math.min(water - 0.27 * h - 9 * (0.4 + 0.6 * k) + bob, floor - h));
+        const x = Math.round(g.cx + 1 - p.w / 2), fx = g.cx + 1 - 0.1 * size;
+        const line = q => water - 0.3 * Math.abs(q - fx);
+        for (const wet of [1, 0]) {
+          L.save();
+          L.beginPath();
+          const e = wet ? oy + CH : 0;
+          L.moveTo(x - ox, e - (wet ? oy : 0)); L.lineTo(x - ox, line(x) - oy); L.lineTo(fx - ox, water - oy);
+          L.lineTo(x + p.w - ox, line(x + p.w) - oy); L.lineTo(x + p.w - ox, e - (wet ? oy : 0)); L.closePath(); L.clip();
+          if (wet) L.clip(g.inside);
+          L.globalAlpha = a;
+          L.drawImage(p.img, i * p.w, wet * p.h, p.w, p.h, x - ox, y - r0 - oy, p.w, p.h);
+          L.restore();
+        }
+        // a bright line where the ice meets the drink
+        const half = 0.64 * size;
+        if (water < y + h - 3) {
+          L.globalAlpha = 0.55 * a; L.strokeStyle = '#fff2dc'; L.lineWidth = 1.5;
+          L.beginPath(); L.moveTo(fx - half * 0.86 - ox, line(fx - half * 0.86) - oy); L.lineTo(fx - ox, water - oy);
+          L.lineTo(fx + half * 1.1 - ox, line(fx + half * 1.1) - oy); L.stroke(); L.globalAlpha = 1;
+        }
+      } else if (p.kind === 'bean') {
+        const ang = p.ang * Math.PI / 180, R = Math.max(8, Math.min(16, hwS * 0.5));
+        const y = Math.min(surfY + Math.sin(t * 0.7) * still, restAt(22)) + Math.sin(ang) * R * 0.45;
+        const x = g.cx + Math.cos(ang) * R;
+        L.drawImage(p.img, Math.round(x - p.w / 2 - ox), Math.round(y - p.h / 2 - oy));
+      } else if (p.kind === 'berry') {
+        const cy = Math.min(surfY - 1 + Math.sin(t * 0.8) * 1.2 * still, restAt(11) - p.h * 0.3);
+        const x = Math.round(g.cx - p.w / 2 + Math.sin(t * 0.5) * 1.5 * still * smoothstep(0, 0.2, f)), y = Math.round(cy - p.h / 2);
+        const cut = Math.max(0, Math.min(p.h, Math.round(surfY + ry * 0.6 - y)));
+        const deep = f > 0.01 ? 0.72 : 1;                   // the part under the surface shows through the drink
+        if (cut > 0) L.drawImage(p.img, 0, 0, p.w, cut, x - ox, y - oy, p.w, cut);
+        L.globalAlpha = deep;
+        if (cut < p.h) L.drawImage(p.img, 0, cut, p.w, p.h - cut, x - ox, y + cut - oy, p.w, p.h - cut);
+        L.globalAlpha = 1;
+      }
+    }
+    L.restore();
+  }
+
+  // The crema on an espresso martini: a pale cap that rides the surface down
+  // and thins out as the drink goes.
+  _foam(L, g, sx, surfY, hw, ry, tilt, f) {
+    const ox = ORIGIN.x, oy = ORIGIN.y;
+    const a = smoothstep(0, 0.03, f), th = g.foam * (0.4 + 0.6 * f);
+    if (a <= 0) return;
+    const bot = surfY + th, hb = Math.max(2, hwAt(g, bot));
+    L.save();
+    L.globalAlpha = a;
+    // the side of the cap, seen through the glass
+    L.save();
+    L.clip(g.inside);
+    L.beginPath();
+    L.ellipse(sx - ox, surfY - oy, hw, ry, 0, Math.PI, 0, true);
+    L.lineTo(sx + hb - ox, bot - oy);
+    L.ellipse(sx - ox, bot - oy, hb, ry, 0, 0, Math.PI);
+    L.closePath();
+    const y0 = surfY - oy, grd = L.createLinearGradient(0, y0, 0, y0 + th + ry);
+    grd.addColorStop(0, '#d9a269'); grd.addColorStop(0.55, '#b87440'); grd.addColorStop(0.85, '#8a4a22'); grd.addColorStop(1, '#5e2c12');
+    L.fillStyle = grd; L.fill();
+    L.restore();
+    // the top
+    L.translate(sx - ox, surfY - oy);
+    L.transform(1, tilt / hw, 0, 1, 0, 0);
+    L.beginPath(); L.ellipse(0, 0, hw, ry, 0, 0, Math.PI * 2); L.clip();
+    const top = L.createLinearGradient(0, -ry, 0, ry);
+    top.addColorStop(0, '#c98f58'); top.addColorStop(0.5, '#e6bb85'); top.addColorStop(1, '#f3d3a4');
+    L.fillStyle = top; L.fillRect(-hw, -ry, hw * 2, ry * 2);
+    // fine bubbles, in pixels like the rest of the art
+    for (let i = 0; i < 90; i++) {
+      const q = Math.sqrt((i + 0.5) / 90), an = i * 2.399963 + (i * i % 7) * 0.3;
+      const x = Math.cos(an) * q * hw * 0.96, y = Math.sin(an) * q * ry * 0.92;
+      L.fillStyle = i % 3 ? 'rgba(158, 96, 48, 0.55)' : 'rgba(255, 238, 206, 0.8)';
+      L.fillRect(Math.round(x / 2) * 2, Math.round(y), i % 5 ? 2 : 4, i % 5 ? 1 : 2);
+    }
+    L.strokeStyle = '#fff2dc'; L.lineWidth = 1.5; L.globalAlpha = 0.75 * a;
+    L.beginPath(); L.ellipse(0, 0, hw - 1, ry - 0.5, 0, 0.06 * Math.PI, 0.94 * Math.PI); L.stroke();
+    L.restore();
+  }
+
   // A mint sprig floating on the drink: it goes down with the surface and
   // ends up lying on the bottom of the glass.
   _sinkMint(L, g, img, x, y, w, h, drop, t) {
@@ -219,8 +340,8 @@ export class Bar {
     const wl = (y) => wallX(g, y, -1), wr = (y) => wallX(g, y, 1);
     const sx = (wl(surfY) + wr(surfY)) / 2, hwS = (wr(surfY) - wl(surfY)) / 2;
     // the surface is an oval seen from just above, gently tilting
-    const ry = Math.max(1.5, hwS * 0.13) * (1 + 0.05 * Math.sin(t * 1.1));
-    const tilt = Math.min(2.5, hwS * 0.035) * Math.sin(t * 0.9);
+    const ry = Math.max(1.5, hwS * (g.ry || 0.13)) * (1 + 0.05 * Math.sin(t * 1.1));
+    const tilt = (g.foam ? 0.5 : 1) * Math.min(2.5, hwS * 0.035) * Math.sin(t * 0.9);
 
     const path = new Path2D();
     const steps = [];
@@ -297,6 +418,7 @@ export class Bar {
       L.stroke();
     }
     L.restore();
+    if (g.foam) this._foam(L, g, sx, surfY, hwS, ry, tilt, f);
     // the front of the rim stays in front of the drink
     if (g.rimFront) {
       L.save();

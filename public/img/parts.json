@@ -96,5 +96,160 @@
    "w": 104,
    "h": 96
   }
+ ],
+ "oldfashioned": [
+  {
+   "kind": "cube",
+   "src": "/img/part-oldfashioned-cube.png",
+   "x": 855,
+   "y": 352,
+   "w": 170,
+   "h": 170,
+   "rows": [
+    [
+     33,
+     137
+    ],
+    [
+     37,
+     133
+    ],
+    [
+     40,
+     132
+    ],
+    [
+     44,
+     128
+    ],
+    [
+     47,
+     123
+    ],
+    [
+     49,
+     121
+    ],
+    [
+     53,
+     117
+    ],
+    [
+     56,
+     116
+    ],
+    [
+     60,
+     112
+    ],
+    [
+     61,
+     109
+    ],
+    [
+     63,
+     107
+    ],
+    [
+     68,
+     104
+    ],
+    [
+     70,
+     102
+    ],
+    [
+     72,
+     100
+    ],
+    [
+     73,
+     97
+    ],
+    [
+     77,
+     93
+    ]
+   ]
+  },
+  {
+   "kind": "dry",
+   "src": "/img/part-oldfashioned-dry1.png",
+   "x": 786,
+   "y": 446,
+   "w": 138,
+   "h": 24
+  },
+  {
+   "kind": "garnish",
+   "src": "/img/part-oldfashioned-garnish2.png",
+   "x": 774,
+   "y": 320,
+   "w": 162,
+   "h": 164
+  },
+  {
+   "kind": "garnish",
+   "src": "/img/part-oldfashioned-garnish3.png",
+   "x": 895,
+   "y": 277,
+   "w": 52,
+   "h": 102
+  }
+ ],
+ "espresso": [
+  {
+   "kind": "garnish",
+   "src": "/img/part-espresso-garnish0.png",
+   "x": 762,
+   "y": 228,
+   "w": 186,
+   "h": 72
+  },
+  {
+   "kind": "bean",
+   "src": "/img/part-espresso-bean1.png",
+   "x": 846,
+   "y": 244,
+   "w": 18,
+   "h": 16,
+   "ang": -90
+  },
+  {
+   "kind": "bean",
+   "src": "/img/part-espresso-bean2.png",
+   "x": 844,
+   "y": 246,
+   "w": 22,
+   "h": 12,
+   "ang": 28
+  },
+  {
+   "kind": "bean",
+   "src": "/img/part-espresso-bean3.png",
+   "x": 844,
+   "y": 246,
+   "w": 22,
+   "h": 12,
+   "ang": 152
+  }
+ ],
+ "kir": [
+  {
+   "kind": "garnish",
+   "src": "/img/part-kir-garnish0.png",
+   "x": 822,
+   "y": 164,
+   "w": 66,
+   "h": 172
+  },
+  {
+   "kind": "berry",
+   "src": "/img/part-kir-berry1.png",
+   "x": 841,
+   "y": 175,
+   "w": 29,
+   "h": 30
+  }
  ]
 }

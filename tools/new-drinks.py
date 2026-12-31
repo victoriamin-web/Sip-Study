@@ -83,10 +83,11 @@ def body(cx, hw, y0, y1, ry1):
     h = hw(BY); u = (BX - cx) / np.maximum(h, 1e-3)
     return (np.abs(u) <= 1) & (BY >= y0) & (BY <= y1 + ry1 * np.sqrt(np.clip(1 - u ** 2, 0, 1))), u
 
-def stem(L, cx, top, foot_scale=1., stem_scale=1.):
+def stem(L, cx, top, foot_scale=1., stem_scale=1., with_collar=True):
     """Stem and foot from the wine glass art: collar, stretched stem, foot."""
     src = np.asarray(Image.open(IMG('glass-wine.png')).convert('RGBA')).astype(float)
     collar, straight, foot = src[358-Y0:384-Y0], src[384-Y0:452-Y0], src[452-Y0:]
+    if not with_collar: collar = collar[:0]
     n = 452 - Y0 - (top - Y0) - len(collar)
     idx = np.clip(np.linspace(0, len(straight) - 1, n).round().astype(int), 0, len(straight) - 1)
     arr = np.vstack([np.zeros((top - Y0, W, 4)), collar, straight[idx], foot])[:H]
@@ -342,13 +343,20 @@ def kir():
 # drink: a V glass, sunset orange, and a cherry on the left of the rim.
 def martini():
     k, cx = 'martini', 855
-    prof = [(214, 110), (222, 107), (300, 41), (326, 19), (338, 10), (346, 6)]
-    hw = interp(prof); inner = lambda y: np.maximum(hw(y) - 3.5, 1)
+    # the bowl narrows into the stem in one curve; under the drink it is solid glass
+    prof = [(214, 110), (222, 107), (300, 44.5), (310, 36.5), (320, 29), (328, 23.8), (336, 19.4), (344, 16), (352, 13.4), (362, 11), (374, 9), (388, 7.6), (404, 7)]
+    hw = interp(prof); inner = interp([(214, 106.5), (222, 103.5), (300, 41), (316, 28), (326, 19.5), (332, 13), (336, 7), (338, 2)])
     rim, ry, full = 214, 18, 241
-    L = Layer(); stem(L, cx, 342, 1.02)
-    bowl, u = body(cx, hw, rim, 346, 0)
+    L = Layer(); stem(L, cx + 1, 352, 1.02, with_collar=False)
+    L.a *= ss(362, 398, BY)                                # fades in below the bowl's own curve
+    bowl, u = body(cx, hw, rim, 404, 0)
     shade_glass(L, bowl | in_ell(cx, rim, 110, ry), np.clip(u, -1, 1))
-    liq, ul = body(cx, inner, full, 341, 0); d = np.clip((BY - full) / 104, 0, 1)
+    # the solid glass below the drink: it picks up the red above and the lamp's warm light
+    solid = bowl * ss(306, 330, BY)
+    v = .34 + .34 * np.exp(-((u + .45) / .20) ** 2) + .26 * np.exp(-((u - .62) / .13) ** 2) - .22 * np.exp(-((u - .10) / .26) ** 2) + soft(9, 90) * .22
+    fade = 1 - ss(366, 402, BY)
+    L.over(ramp(v, [(0, (70, 14, 8)), (.3, (136, 36, 16)), (.55, (206, 86, 40)), (.8, (250, 172, 112)), (1, (255, 236, 208))], 9), solid * fade * .85)
+    liq, ul = body(cx, inner, full, 338, 0); d = np.clip((BY - full) / 98, 0, 1)
     # a sunset: gold on top, through orange, to a deep red at the tip
     stops = [(0, (255, 200, 84)), (.12, (255, 164, 42)), (.32, (255, 116, 16)), (.54, (238, 70, 14)), (.76, (196, 30, 20)), (1, (122, 8, 22))]
     base = ramp(d * .92 + .10 * np.abs(ul) ** 2 + soft(30, 91) * .20 + soft(9, 92) * .08 + noise(2, 93) * .03, stops, 18)
@@ -368,6 +376,7 @@ def martini():
     for _ in range(34):                                    # flecks of light
         by = r.uniform(full + 18, 326); b = cx + r.uniform(-.8, .8) * inner(by)
         L.over((255, 236, 176), ((np.abs(BX - b) < 1.1) & (np.abs(BY - by) < 1.1)) * liq * r.uniform(.25, .7))
+    L.over((255, 206, 150), (np.abs(np.hypot((BX - cx) / 11, (BY - 331) / 8) - 1) < .16) * (BY > 332) * .75)   # light caught under the tip
     # the surface, seen from just above
     sf = in_ell(cx, full + 1, inner(full), 14.5)
     L.over(ramp(.10 + soft(18, 97) * .26 + .14 * (full + 8 - BY) / 14 + noise(2, 98) * .04, stops), sf * .96)
@@ -381,24 +390,24 @@ def martini():
     F.over((255, 240, 220), ((u > .78) & (u < .83) & (BY > rim + 12) & (BY < 292)) * .30)
     outline(F, lines([ell(cx, rim, 110, ry, 0, 180)]), .9, False)
     part(k, 'garnish', F)
-    # the cherry, slit onto the rim
-    C = Layer(); hx, hy, R_ = 757, 214, 27
-    st = [(hx + 1 - 3 * t - 17 * t ** 2.2, hy - 22 - 46 * t + 5 * t * t) for t in np.linspace(0, 1, 40)]
-    sm = lines([st], 2); C.over(ORANGE, blur(sm, 2) * .25 * (1 - sm))
-    C.over((112, 22, 14), sm); C.over((206, 74, 48), lines([[(x + 1, y) for x, y in st]]) * .9)
-    kx, ky = st[-1]; C.over((150, 34, 20), ((BX - kx) ** 2 + (BY - ky) ** 2 < 14) * 1.); C.over((232, 112, 76), ((BX - kx + 1) ** 2 + (BY - ky + 1) ** 2 < 3.5) * 1.)
-    qx, qy = (BX - hx) / R_, (BY - hy) / (R_ * .96)
-    rr = np.hypot(qx, qy * (1 + .05 * qx ** 2)); on = rr <= 1
-    C.over((255, 60, 30), blur(on * 1., 3) * .42 * ~on)
-    nz = np.sqrt(np.clip(1 - rr ** 2, 0, 1)); lam = np.clip(-.50 * qx - .58 * qy + .64 * nz, 0, 1)
-    v = .10 + .66 * lam + .20 * np.exp(-((rr - .90) / .09) ** 2) * (qx * .5 + qy * .8 > .25) + soft(8, 99) * .10 + noise(2, 100) * .05
-    C.over(ramp(v, [(0, (72, 2, 10)), (.25, (124, 6, 18)), (.5, (186, 14, 28)), (.72, (226, 36, 44)), (.9, (250, 92, 84)), (1, (255, 160, 140))], 11), on * 1.)
-    C.over((66, 2, 8), on * np.exp(-(((BX - hx - 1) / 9) ** 2 + ((BY - hy + 21) / 4.2) ** 2)) * .85)     # the dimple
-    C.over((255, 236, 226), on * (((qx + .40) / .17) ** 2 + ((qy + .34) / .24) ** 2 < 1) * .92)            # shine
-    C.over((255, 200, 186), on * (((qx + .16) / .07) ** 2 + ((qy + .54) / .07) ** 2 < 1) * .75)
-    C.over((255, 150, 120), on * (np.abs(rr - .80) < .035) * (qx > .25) * (qy > .15) * .45)
-    ed = on & ~(np.roll(on, 2, 0) & np.roll(on, -2, 0) & np.roll(on, 2, 1) & np.roll(on, -2, 1))
-    C.over((255, 104, 84), ed * .45)
+    # the cherry on the rim: the painted one from the Pinna Colada mockup, a little larger
+    box = (804, 148, 884, 240); bw, bh = box[2] - box[0], box[3] - box[1]
+    t = np.asarray(Image.open(os.path.join(ROOT, 'design', 'main-pinacolada.webp')).convert('RGB').crop(box)).astype(float)
+    m0, m1 = 223 - box[1], 228 - box[1]                    # the hurricane glass's rim line crosses it: mend those rows
+    for y in range(m0, m1 + 1):
+        q = (y - m0 + 1) / (m1 - m0 + 2); t[y] = t[m0 - 1] * (1 - q) + t[m1 + 1] * q
+    ty, tx = np.mgrid[box[1]:box[3], box[0]:box[2]] + .5
+    for y in range(203 - box[1]):                          # stand the stalk a little more upright
+        t[y] = np.roll(t[y], round((203 - box[1] - y) * .42), axis=0)
+    red = np.clip((t[..., 0] - 88) / 40, 0, 1) * np.clip((t[..., 0] - t[..., 1] * 1.5 - 30) / 30, 0, 1)
+    ball = ((tx - 854) / 20) ** 2 + ((ty - 212.5) / 18.5) ** 2 <= 1
+    twig = red * (ty < 203) * (tx < 858) * (np.abs(tx - np.interp(ty, [155, 162, 172, 184, 200], [813, 820, 833, 843, 850]) - (203 - ty) * .42) < 7)
+    al = np.maximum(ball * 1., twig)
+    im = np.dstack([t * al[..., None], al * 255]); z = 1.25  # premultiplied, so no dark fringe
+    im = np.dstack([np.asarray(Image.fromarray(im[..., c].astype(np.float32)).resize((round(bw * z), round(bh * z)), Image.BICUBIC)) for c in range(4)])
+    ca = np.clip(im[..., 3], 0, 255); rgb = np.clip(im[..., :3] * 255 / np.maximum(ca, 1)[..., None], 0, 255)
+    cut = Image.fromarray(np.dstack([rgb, ca]).astype(np.uint8), 'RGBA')
+    C = Image.new('RGBA', (W, H)); C.paste(cut, (round(761 - (854 - box[0]) * z) - X0, round(213 - (213.5 - box[1]) * z) - Y0))
     part(k, 'garnish', C)
 
 

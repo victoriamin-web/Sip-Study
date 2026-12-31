@@ -2,96 +2,85 @@
 @font-face { font-family: 'EB Garamond'; font-style: italic; font-weight: 400 600; font-display: swap; src: url(/fonts/eb-garamond-italic.woff2) format('woff2'); }
 
 /* --u follows the window, so the page keeps its proportions like the bar does */
-:root { --u: clamp(8px, min(1vw, 1.78vh), 22px); --cream: #fbe6cf; --peach: #f3c396; }
+:root { --u: clamp(8px, min(1vw, 1.78vh), 22px); --ink: #3a1813; --berry: #a3204f; }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: #160805; }
-body { font-family: 'EB Garamond', Garamond, Georgia, serif; color: var(--cream); overflow: hidden; }
+html, body { margin: 0; height: 100%; background: #1c0c07; }
+body { font-family: 'EB Garamond', Garamond, Georgia, serif; color: var(--ink); overflow: hidden; }
 button, input { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; }
-:focus-visible { outline: 2px solid rgba(255, 205, 150, .75); outline-offset: 3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:focus-visible { outline: 2px solid var(--berry); outline-offset: 3px; }
 
-/* ---- the bar (tools/login-scene.py); fills the window, drinks to the left ---- */
+/* ---- the table, from above (tools/login-scene.py) ---- */
 .scene {
-  position: fixed; width: max(100vw, 177.78vh);
-  /* wider or squarer than 16:9: crop so the drinks stay clear of the title and the card */
-  left: min(0px, calc((100vw - 177.78vh) * .35)); bottom: min(0px, calc((100vh - 56.25vw) * .3));
-  aspect-ratio: 16 / 9;
+  position: fixed; width: max(100vw, 177.78vh); aspect-ratio: 16 / 9;
+  /* wider or squarer than 16:9: crop, keeping the open entry and the spill in view */
+  left: min(0px, calc((100vw - 177.78vh) * .5)); bottom: min(0px, calc((100vh - 56.25vw) * .32));
   background: url(/img/login-bg.webp) 0 0 / 100% 100% no-repeat;
 }
-#fizz { position: absolute; } /* the live fizz; placed by login-fizz.js */
+#fizz { position: absolute; } /* the live bubbles; placed by login-fizz.js */
 
-/* ---- layout ---- */
+/* ---- a translucent sheet over the right-hand page ---- */
 .page { position: relative; height: 100%; }
-.title {
-  position: absolute; left: 7.5vw; top: 13vh; margin: 0; white-space: nowrap;
-  font-size: calc(var(--u) * 7.6); line-height: 1; font-style: italic; font-weight: 400; letter-spacing: -.01em;
-  text-shadow: 0 0 calc(var(--u) * .5) rgba(24, 7, 2, .55), 0 0 calc(var(--u) * 2.4) rgba(24, 7, 2, .75);
-}
-.title span { display: inline-block; font-style: normal; font-size: .86em; transform: skewX(-9deg); color: var(--peach); }
-
-/* ---- the card ---- */
 .card {
-  position: absolute; right: 7.5vw; top: calc(50vh - var(--u) * 18.6); /* fixed, so a message only adds to the bottom */
-  width: calc(var(--u) * 29); padding: calc(var(--u) * 2.4);
-  border-radius: calc(var(--u) * 2);
-  background: rgba(38, 16, 10, .62);
-  -webkit-backdrop-filter: blur(22px) saturate(1.25); backdrop-filter: blur(22px) saturate(1.25);
-  box-shadow: 0 0 0 1px rgba(255, 214, 170, .10), 0 calc(var(--u) * 2.4) calc(var(--u) * 6) rgba(8, 2, 1, .55);
-  font-size: calc(var(--u) * 1.55);
+  position: absolute; left: calc(50vw + var(--u) * 6.6); top: calc(50vh - var(--u) * 19.6); /* fixed, so a message only adds to the bottom */
+  width: calc(var(--u) * 28); padding: calc(var(--u) * 2.3);
+  border-radius: calc(var(--u) * .7);
+  background: linear-gradient(135deg, rgba(255, 246, 226, .74), rgba(250, 228, 194, .66));
+  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  box-shadow: inset 0 0 0 1px rgba(255, 252, 240, .55), 0 calc(var(--u) * .3) calc(var(--u) * .6) rgba(50, 18, 8, .22), 0 calc(var(--u) * 1.6) calc(var(--u) * 3.6) rgba(50, 18, 8, .34);
+  font-size: calc(var(--u) * 1.6);
 }
-.tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: .28em; border-radius: 99px; background: rgba(12, 4, 2, .42); }
-.tabs::before {
-  content: ''; position: absolute; top: .28em; bottom: .28em; left: .28em; width: calc(50% - .28em);
-  border-radius: 99px; background: rgba(255, 214, 170, .15); transition: transform .28s cubic-bezier(.3, .8, .3, 1);
+.tabs { display: flex; gap: 1.3em; }
+.tab { position: relative; padding: 0 0 .18em; font-size: 1.5em; line-height: 1.2; font-style: italic; color: rgba(58, 24, 19, .72); transition: color .2s; }
+.tab:hover, .tab.active { color: var(--ink); }
+.tab::after { /* underlined by hand, like the page beside it */
+  content: ''; position: absolute; left: -.1em; right: -.1em; bottom: -.08em; height: .3em;
+  background: no-repeat 0 0 / 100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 12' preserveAspectRatio='none'%3E%3Cpath d='M2 7.5C20 4 34 8.500 52 6S84 4.500 98 6.500' fill='none' stroke='%23a3204f' stroke-width='2.200' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  clip-path: inset(0 100% 0 0); transition: clip-path .35s ease;
 }
-.tabs.second::before { transform: translateX(100%); }
-.tab { position: relative; height: 2.35em; border-radius: 99px; color: rgba(251, 230, 207, .66); transition: color .2s; }
-.tab:hover, .tab.active { color: var(--cream); }
+.tab.active::after { clip-path: inset(0 -5% 0 0); }
 
-form { margin: calc(var(--u) * 2) 0 0; }
-label { display: block; margin: 0 0 .4em .15em; font-size: .9em; color: rgba(251, 230, 207, .78); }
+form { margin: calc(var(--u) * 1.9) 0 0; }
+label { display: block; margin: 0 0 .3em; }
 .field {
-  position: relative; display: flex; align-items: center; height: 3em; margin-bottom: calc(var(--u) * 1.4);
-  border-radius: calc(var(--u) * 1); background: rgba(255, 224, 190, .08); box-shadow: inset 0 0 0 1px rgba(255, 214, 170, .10);
+  position: relative; display: flex; align-items: center; height: 2.8em; margin-bottom: calc(var(--u) * 1.4);
+  border-radius: calc(var(--u) * .5); background: rgba(255, 252, 242, .66); box-shadow: inset 0 0 0 1px rgba(92, 44, 28, .42);
   transition: background .2s, box-shadow .2s;
 }
-.field:hover { background: rgba(255, 224, 190, .11); }
-.field:focus-within { background: rgba(255, 224, 190, .13); box-shadow: inset 0 0 0 1.5px var(--peach), 0 0 calc(var(--u) * 1.6) rgba(255, 160, 80, .20); }
+.field:hover { background: rgba(255, 253, 246, .82); }
+.field:focus-within { background: rgba(255, 253, 246, .94); box-shadow: inset 0 0 0 2px var(--berry); }
 .field input {
-  flex: 1; min-width: 0; height: 100%; padding: 0 1em; border: 0; outline: 0; background: transparent;
-  border-radius: inherit; font-size: 1.05em; caret-color: var(--peach);
+  flex: 1; min-width: 0; height: 100%; padding: 0 .85em; border: 0; outline: 0; background: transparent;
+  border-radius: inherit; font-size: 1.05em; caret-color: var(--berry);
 }
-.field input:-webkit-autofill { -webkit-text-fill-color: var(--cream); transition: background-color 9999s; }
-.eye { flex: none; width: 2.5em; height: 2.5em; margin-right: .3em; display: grid; place-items: center; border-radius: 50%; opacity: .7; }
+.field input:-webkit-autofill { -webkit-text-fill-color: var(--ink); transition: background-color 9999s; }
+.eye { flex: none; width: 2.5em; height: 2.5em; margin-right: .2em; display: grid; place-items: center; border-radius: 50%; opacity: .75; }
 .eye:hover { opacity: 1; }
 .eye svg { width: 1.45em; height: 1.45em; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
 .eye[aria-pressed="true"] .slash { display: none; }
 
 .submit {
-  width: 100%; height: 2.75em; margin-top: calc(var(--u) * .8); border-radius: calc(var(--u) * 1);
-  font-size: 1.12em; font-weight: 600; color: #3b170c; background: var(--peach);
-  box-shadow: 0 .4em 1.6em rgba(255, 150, 70, .22); transition: background .2s, box-shadow .2s, transform .1s;
+  width: 100%; height: 2.6em; margin-top: calc(var(--u) * .7); border-radius: calc(var(--u) * .5);
+  font-size: 1.15em; font-weight: 600; color: #fff1de; background: var(--berry);
+  box-shadow: 0 .2em .7em rgba(110, 16, 50, .34); transition: background .2s, transform .1s;
 }
-.submit:hover { background: #ffd3a8; box-shadow: 0 .4em 2em rgba(255, 160, 80, .36); }
+.submit:hover { background: #b92b5e; }
 .submit:active { transform: translateY(1px); }
 .submit:disabled { opacity: .6; cursor: default; }
-.forgot { display: block; margin: calc(var(--u) * 1.5) auto 0; font-size: .95em; color: rgba(251, 230, 207, .74); }
-.forgot:hover { color: var(--cream); text-decoration: underline; text-underline-offset: .25em; }
-.msg { margin: .8em 0 0; min-height: 1.35em; font-size: .95em; line-height: 1.35; text-align: center; color: #f5d3b0; }
+.forgot { display: block; margin: calc(var(--u) * 1.4) auto 0; color: rgba(58, 24, 19, .88); }
+.forgot:hover { color: var(--ink); text-decoration: underline; text-underline-offset: .22em; }
+.msg { margin: .7em 0 0; line-height: 1.35; text-align: center; }
 .msg:empty { display: none; }
-.msg.error { color: #ffb39a; }
+.msg.error { font-weight: 600; color: #8c1239; }
 
-/* ---- very wide windows: the title sits beside the tall glass, not over it ---- */
-@media (min-aspect-ratio: 19/10) { .title { left: 4.5vw; font-size: calc(var(--u) * 6.6); } }
-
-/* ---- tall windows and phones: title above the card, the bar behind ---- */
+/* ---- tall windows and phones: the entry's title on top, the sheet below it ---- */
 @media (max-width: 760px), (max-aspect-ratio: 1/1) {
   :root { --u: clamp(9.5px, 2.5vw, 14px); }
   body { overflow: auto; }
-  .page { min-height: 100%; height: auto; display: flex; flex-direction: column; align-items: center; gap: 3.5vh; padding: 5vh 20px 6vh; }
-  .scene { width: 186.7vh; left: min(0px, calc(50vw - 79vh)); bottom: -5vh; } /* both drinks under the card */
-  .title, .card { position: static; }
-  .card { width: min(100%, 420px); padding: 24px; border-radius: 24px; font-size: 17px; }
-  .field, .submit { border-radius: 14px; }
+  .scene { left: calc(50vw - 56vh); bottom: 0; }
+  .page { min-height: 100%; height: auto; display: flex; flex-direction: column; align-items: center; padding: 38vh 18px 5vh; }
+  .card { position: static; width: min(100%, 400px); padding: 22px; border-radius: 9px; font-size: 17px; }
+  .field, .submit { border-radius: 7px; }
 }
-@media (prefers-reduced-motion: reduce) { .tabs::before { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .tab::after { transition: none; } }

@@ -14,12 +14,12 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
 .scene {
   position: fixed; width: max(100vw, 177.78vh);
   /* wider or squarer than 16:9: crop so the drinks stay clear of the title and the card */
-  left: min(0px, calc((100vw - 177.78vh) * .35)); bottom: min(0px, calc((100vh - 56.25vw) * .5));
+  left: min(0px, calc((100vw - 177.78vh) * .35)); bottom: min(0px, calc((100vh - 56.25vw) * .3));
   aspect-ratio: 16 / 9;
   background: url(/img/login-bg.webp) 0 0 / 100% 100% no-repeat;
 }
 .candle {
-  position: absolute; left: 18.33%; top: 80%; width: 26%; aspect-ratio: 1; transform: translate(-50%, -50%);
+  position: absolute; left: 18%; top: 78%; width: 40%; aspect-ratio: 1; transform: translate(-50%, -50%);
   background: radial-gradient(circle, rgba(255, 176, 84, .30), rgba(255, 140, 56, .12) 32%, transparent 66%);
   mix-blend-mode: screen; animation: flicker 4.6s ease-in-out infinite;
 }
@@ -85,6 +85,9 @@ label { display: block; margin: 0 0 .4em .15em; font-size: .9em; color: rgba(251
 .msg { margin: .8em 0 0; min-height: 1.35em; font-size: .95em; line-height: 1.35; text-align: center; color: #f5d3b0; }
 .msg:empty { display: none; }
 .msg.error { color: #ffb39a; }
+
+/* ---- very wide windows: the title sits beside the tall glass, not over it ---- */
+@media (min-aspect-ratio: 19/10) { .title { left: 4.5vw; font-size: calc(var(--u) * 6.6); } }
 
 /* ---- tall windows and phones: title above the card, the bar behind ---- */
 @media (max-width: 760px), (max-aspect-ratio: 1/1) {

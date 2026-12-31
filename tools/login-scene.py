@@ -2,20 +2,21 @@
 """Paint the log-in page's background: a seat at the bar, late in the evening.
 
 Out-of-focus bottles on lit shelves, a polished counter, and on it the bar's own
-art (drinks, books, candle) taken from public/img. The form is live, on the right.
+books, with a Kir Royale, an Old Fashioned and a candle painted in finer detail
+(login_art.py). The form is live, on the right.
 
-Run from the repo root, after build-assets.py and new-drinks.py:
+Run from the repo root, after build-assets.py:
     python3 tools/login-scene.py
 """
-import json, os
+import os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
+import login_art
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IMG = lambda *p: os.path.join(ROOT, 'public', 'img', *p)
 W, H = 2400, 1350
 EDGE = 905            # the far edge of the counter
-Z = 1.5               # size of the bar's art here
 rng = np.random.default_rng(12)
 yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
 arr = lambda im: np.asarray(im.convert('RGB')).astype(np.float32)
@@ -71,31 +72,12 @@ lip = np.exp(-((yy - EDGE - 2) / 2.2) ** 2)[..., None] * (.45 + .55 * glow(800, 
 scene = screen(scene, lip * (232, 128, 60))
 
 # ----------------------------------------------------------- on the counter --
-PARTS = json.load(open(IMG('parts.json')))
-def drink(k, foot):
-    """A full glass from the bar, without the shine on the table around its foot."""
-    X0, TOP = 700, 100
-    c = Image.new('RGBA', (340, 430)); c.alpha_composite(Image.open(IMG(f'glass-{k}.png')), (0, 40))
-    for e in sorted(PARTS.get(k, []), key=lambda e: ['cube', 'dry', 'ice', 'peach', 'mint', 'garnish'].index(e['kind'])):
-        p = Image.open(IMG(e['src'][5:]))
-        if e['kind'] == 'dry': continue
-        if e['kind'] == 'cube':                      # as the bar draws it: dry above the drink, wet below
-            n, (r0, r1) = e['w'], e['rows'][0]; top = 319; cut = 361 - top + r0
-            wet, dry = p.crop((0, n + cut, n, 2 * n)), p.crop((0, 0, n, cut))
-            c.alpha_composite(dry, (856 - n // 2 - X0, top - r0 - TOP)); c.alpha_composite(wet, (856 - n // 2 - X0, top - r0 + cut - TOP)); continue
-        c.alpha_composite(p, (e['x'] - X0, e['y'] - TOP))
-    a = np.asarray(c).copy(); y, x = np.mgrid[TOP:TOP + 430, X0:X0 + 340] + .5
-    fx, fy, rx, ry = foot
-    on = (y < 455) | ((((x - fx) / rx) ** 2 + ((y - fy) / ry) ** 2 <= 1) | ((np.abs(x - fx) < 12 + np.clip(y - 462, 0, 30)) & (y < fy)) if ry else (np.abs(x - fx) < rx) & (y < fy))
-    a[..., 3] = a[..., 3] * on
-    return Image.fromarray(a), fx - X0
-
 def cutout(box, poly):
     im = Image.open(IMG('main-bg.webp')).convert('RGB').crop(box); m = Image.new('L', im.size)
     ImageDraw.Draw(m).polygon([(x - box[0], y - box[1]) for x, y in poly], fill=255)
     im.putalpha(m.filter(ImageFilter.GaussianBlur(.7))); return im
 
-def place(im, cx, x, base, z=Z, mirror=.26):
+def place(im, cx, x, base, z, mirror=.26):
     """Stand something on the counter at (x, base), with a shadow and a soft reflection."""
     global scene
     b = im.getbbox(); im = im.crop((0, 0, im.width, b[3]))
@@ -113,15 +95,17 @@ def place(im, cx, x, base, z=Z, mirror=.26):
     put(fl, x0, base - 5, mirror); put(pm, x0, base - h)
 
 books = cutout((334, 372, 566, 496), [(334, 379), (462, 379), (471, 385), (471, 424), (548, 426), (561, 431), (561, 484), (548, 490), (410, 493), (334, 488)])
-candle = cutout((1136, 380, 1254, 496), [(1146, 393), (1195, 389), (1243, 393), (1244, 400), (1241, 484), (1230, 489), (1195, 491), (1160, 489), (1149, 484), (1145, 400)])
 place(books, 0, 0, 1068, 1.75)
-place(*drink('martini', (856, 498, 66, 20)), 640, 1096)
-place(*drink('lemon', (855, 499, 61, 0)), 940, 1124)
-place(*drink('oldfashioned', (855, 499, 74, 0)), 1216, 1090)
-place(candle, 58, 440, 1160, 1.45, .5)
-scene = screen(scene, glow(440, 1096, 60, 62) * (190, 104, 34))
-scene = screen(scene, glow(440, 1090, 300, 220) * (92, 38, 9))
-scene = screen(scene, glow(440, 1190, 270, 50) * (120, 48, 10))
+for paint, r, x, base in ((login_art.kir, 1.96, 800, 1128), (login_art.old_fashioned, 1.96, 1150, 1152), (login_art.candle, 2.35, 432, 1200)):
+    im, cx, foot = paint(r)
+    im = im.crop((0, 0, im.width, min(round(foot) + 3, im.height)))
+    place(im, cx, x, base, 1, .30)
+# light: the candle's, and the colour each drink throws on the wood in front of it
+scene = screen(scene, glow(432, 1060, 62, 80) * (70, 34, 8))
+scene = screen(scene, glow(432, 1080, 400, 280) * (104, 42, 9))
+scene = screen(scene, glow(432, 1236, 330, 56) * (150, 62, 14))
+scene = screen(scene, glow(800, 1172, 96, 20) * (120, 26, 34))
+scene = screen(scene, glow(1150, 1196, 190, 24) * (120, 52, 10))
 v = 1 - .42 * np.clip(((xx - 1000) / 1750) ** 2 + ((yy - 760) / 1150) ** 2, 0, 1)
 scene = scene * v[..., None] + np.random.default_rng(1).normal(0, 1.1, (H, W, 1))
 pic(scene).save(IMG('login-bg.webp'), quality=88, method=6)

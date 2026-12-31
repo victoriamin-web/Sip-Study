@@ -115,7 +115,7 @@ def part(k, kind, L, **extra):
 
 
 # ------------------------------------------------------------ Old Fashioned --
-def cube(size, rnd, wet):
+def cube(size, rnd, wet, cracks=1.):
     """One clear block of ice, ray-marched: a rounded box seen from just above.
     It is mostly see-through: bright edges, the far edges showing through, a
     little haze in the core and a few glints; the drink does the rest."""
@@ -153,6 +153,7 @@ def cube(size, rnd, wet):
     q = [k / size for k in p]
     crack = (np.abs((q[0] + q[1] * .7 + .10 + cl * .10) % .62 - .2) < .016) * core * 2   # thin planes inside
     crack = np.clip(crack + (np.abs((q[2] - q[1] * .5 + cl * .16) % .7 - .33) < .013) * core * 1.6, 0, 1)
+    crack = crack * cracks
     fizz = np.kron(r1.random((n // 2, n // 2)) > .986, np.ones((2, 2)))[:n, :n] * (core > .12)   # trapped air
     side = 1 - top - left
     out, al = np.zeros((n, n, 3)), np.zeros((n, n))
@@ -412,23 +413,28 @@ def martini():
     part(k, 'garnish', C)
 
 
-martini(); old_fashioned(); espresso(); kir()
-pj = json.load(open(IMG('parts.json'))); pj.update(parts)
-json.dump(pj, open(IMG('parts.json'), 'w'), indent=1)
-for k in parts:
-    if k == 'martini':
-        small_icon(IMG, k, parts[k], 57, 856, (856, 498, 66, 20), 1.9, how=Image.BICUBIC); continue
-    c = Image.new('RGBA', (W, H)); c.alpha_composite(Image.open(IMG(f'glass-{k}.png')))
-    if k == 'espresso':                      # foam cap
-        F = Layer(); F.over((184, 116, 64), body(855, interp([(240, 88), (268, 83), (280, 75)]), 253, 264, 13)[0] * 1.); F.over((238, 200, 146), in_ell(855, 253, 88, 13) * 1.); c.alpha_composite(F.image())
-    for p in parts[k]:
-        im = Image.open(IMG(p['src'][5:]))
-        if p['kind'] == 'cube':
-            wet, dry = im.crop((0, 170, 170, 340)), im.crop((0, 0, 170, 118 - 41)); c.alpha_composite(wet, (855 - 84 - X0, 386 - 85 - Y0)); c.alpha_composite(dry, (855 - 84 - X0, 386 - 85 - Y0))
-        elif p['kind'] != 'dry': c.alpha_composite(im, (p['x'] - X0, p['y'] - Y0))
-    b = c.getbbox(); c = c.crop(b); z = {'oldfashioned': 40, 'espresso': 50, 'kir': 54}[k]; w = round(c.width * z / c.height)
-    a = np.asarray(c).astype(float); a[..., :3] *= a[..., 3:] / 255
-    sm = np.dstack([np.asarray(Image.fromarray(a[..., i].astype(np.float32)).resize((w, z), Image.BOX)) for i in range(4)])
-    al = sm[..., 3:]; rgb = np.where(al > 0, sm[..., :3] * 255 / np.maximum(al, 1), 0); al = np.clip(al * 1.25, 0, 255)
-    ic = Image.new('RGBA', (80, 68)); ic.paste(Image.fromarray(np.dstack([np.clip(rgb * 1.12, 0, 255), al]).astype(np.uint8), 'RGBA'), ((104 - w) // 2, (68 - z) // 2 + 2))
-    ic.save(IMG(f'icon-{k}.png'))
+def main():
+    martini(); old_fashioned(); espresso(); kir()
+    pj = json.load(open(IMG('parts.json'))); pj.update(parts)
+    json.dump(pj, open(IMG('parts.json'), 'w'), indent=1)
+    for k in parts:
+        if k == 'martini':
+            small_icon(IMG, k, parts[k], 57, 856, (856, 498, 66, 20), 1.9, how=Image.BICUBIC); continue
+        c = Image.new('RGBA', (W, H)); c.alpha_composite(Image.open(IMG(f'glass-{k}.png')))
+        if k == 'espresso':                      # foam cap
+            F = Layer(); F.over((184, 116, 64), body(855, interp([(240, 88), (268, 83), (280, 75)]), 253, 264, 13)[0] * 1.); F.over((238, 200, 146), in_ell(855, 253, 88, 13) * 1.); c.alpha_composite(F.image())
+        for p in parts[k]:
+            im = Image.open(IMG(p['src'][5:]))
+            if p['kind'] == 'cube':
+                wet, dry = im.crop((0, 170, 170, 340)), im.crop((0, 0, 170, 118 - 41)); c.alpha_composite(wet, (855 - 84 - X0, 386 - 85 - Y0)); c.alpha_composite(dry, (855 - 84 - X0, 386 - 85 - Y0))
+            elif p['kind'] != 'dry': c.alpha_composite(im, (p['x'] - X0, p['y'] - Y0))
+        b = c.getbbox(); c = c.crop(b); z = {'oldfashioned': 40, 'espresso': 50, 'kir': 54}[k]; w = round(c.width * z / c.height)
+        a = np.asarray(c).astype(float); a[..., :3] *= a[..., 3:] / 255
+        sm = np.dstack([np.asarray(Image.fromarray(a[..., i].astype(np.float32)).resize((w, z), Image.BOX)) for i in range(4)])
+        al = sm[..., 3:]; rgb = np.where(al > 0, sm[..., :3] * 255 / np.maximum(al, 1), 0); al = np.clip(al * 1.25, 0, 255)
+        ic = Image.new('RGBA', (80, 68)); ic.paste(Image.fromarray(np.dstack([np.clip(rgb * 1.12, 0, 255), al]).astype(np.uint8), 'RGBA'), ((104 - w) // 2, (68 - z) // 2 + 2))
+        ic.save(IMG(f'icon-{k}.png'))
+
+
+if __name__ == '__main__':
+    main()

@@ -1,255 +1,209 @@
-"""The Kir Royale, Old Fashioned and candle for the log-in page: the same designs
-as on the bar, painted larger and in finer detail. Used by login-scene.py.
+"""The Kir Royale and Old Fashioned for the log-in page, in pixel art.
 
-Shapes are in the bar's own units; each painter takes the scale (pixels per unit)
-and returns an RGBA image, the x of its middle and the y of its foot, in pixels."""
+The same drinks as on the bar (tools/new-drinks.py), on a finer grid: one pixel
+here is 1.5 of the bar's units, where the bar's own blocks are 2, so there is room
+for more detail. Used by login-scene.py, which enlarges every pixel three times.
+Light comes from the upper left, from outside the picture."""
 import importlib.util, os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-_s = importlib.util.spec_from_file_location('new_drinks', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'new-drinks.py'))
+_dir = os.path.dirname(os.path.abspath(__file__))
+_s = importlib.util.spec_from_file_location('new_drinks', os.path.join(_dir, 'new-drinks.py'))
 bar = importlib.util.module_from_spec(_s); _s.loader.exec_module(bar)   # for the block of ice
+R = 2 / 3                                                               # pixels per unit
 ss = lambda a, b, x: (lambda u: u * u * (3 - 2 * u))(np.clip((x - a) / (b - a), 0, 1))
 bump = lambda x, c, w: np.exp(-((x - c) / w) ** 2)
-CREAM, WARM, ORANGE, WHITE = (255, 242, 220), (255, 214, 164), (255, 116, 40), (255, 253, 246)
+CREAM, WARM, ORANGE, WHITE = (255, 240, 214), (255, 200, 140), (255, 112, 38), (255, 252, 240)
+BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16 + 1 / 32
 
 
-class Canvas:
-    """A layer over x0..x1, y0..y1 (units) at r pixels per unit."""
-    def __init__(s, x0, y0, x1, y1, r):
-        s.x0, s.y0, s.r = x0, y0, r
-        s.w, s.h = round((x1 - x0) * r), round((y1 - y0) * r)
+class Px:
+    """A pixel layer; units run x0.. and y0.., with x = 0 in the middle of a pixel."""
+    def __init__(s, half, y0, y1):
+        s.c = int(np.ceil(half * R)); s.w = s.c * 2 + 1; s.h = round((y1 - y0) * R); s.y0 = y0
         y, x = np.mgrid[0:s.h, 0:s.w]
-        s.X, s.Y = (x + .5) / r + x0, (y + .5) / r + y0
+        s.X, s.Y = (x - s.c) / R, (y + .5) / R + y0
+        s.bay = np.tile(BAYER, (s.h // 4 + 1, s.w // 4 + 1))[:s.h, :s.w]
         s.rgb, s.a = np.zeros((s.h, s.w, 3)), np.zeros((s.h, s.w))
+    def new(s):
+        o = object.__new__(Px); o.__dict__.update(s.__dict__); o.rgb, o.a = np.zeros_like(s.rgb), np.zeros_like(s.a); return o
     def over(s, col, al):
         al = np.clip(np.broadcast_to(al, (s.h, s.w)), 0, 1).astype(float); out = al + s.a * (1 - al)
         s.rgb = (np.broadcast_to(np.asarray(col, float), (s.h, s.w, 3)) * al[..., None] + s.rgb * (s.a * (1 - al))[..., None]) / np.maximum(out, 1e-6)[..., None]
         s.a = out
-    def soft(s, u, seed, uy=None):
-        n = np.random.default_rng(seed).random((max(int(s.h / s.r / (uy or u)), 2) + 2, max(int(s.w / s.r / u), 2) + 2))
+    def add(s, o): s.over(o.rgb, o.a)
+    def soft(s, u, seed):
+        n = np.random.default_rng(seed).random((int(s.h / R / u) + 3, int(s.w / R / u) + 3))
         return np.asarray(Image.fromarray((n * 255).astype(np.uint8)).resize((s.w, s.h), Image.BICUBIC)).astype(float) / 255 - .5
-    def blur(s, m, u):
-        return np.asarray(Image.fromarray(np.clip(m * 255, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(u * s.r))).astype(float) / 255
-    def lines(s, polys, width):
-        k = 3; im = Image.new('L', (s.w * k, s.h * k)); d = ImageDraw.Draw(im)
-        for p in polys: d.line([((x - s.x0) * s.r * k, (y - s.y0) * s.r * k) for x, y in p], fill=255, width=max(round(width * s.r * k), 1), joint='curve')
-        return np.asarray(im.resize((s.w, s.h), Image.BOX)).astype(float) / 255
-    def outline(s, m, bright=1., glow=1.):
-        s.over(ORANGE, np.clip(s.blur(m, 3.2) * 1.0 + s.blur(m, 1.2) * .4, 0, .5) * glow * (1 - m))
-        t = np.clip(.66 + s.soft(30, 4) * 1.1, 0, 1)[..., None]
+    def grain(s, seed): return np.random.default_rng(seed).random((s.h, s.w)) - .5
+    def ramp(s, v, stops, steps=11, dither=.8):
+        """A short palette with ordered dithering between its tones."""
+        v = np.clip(np.round((np.clip(v, 0, 1) * steps + (s.bay - .5) * dither)) / steps, 0, 1); ks = [k for k, _ in stops]
+        return np.dstack([np.interp(v, ks, [c[i] for _, c in stops]) for i in range(3)])
+    def blur(s, m, r): return np.asarray(Image.fromarray(np.clip(m * 255, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r))).astype(float) / 255
+    def lines(s, polys):
+        """One pixel wide, stepped, like the outlines on the bar."""
+        im = Image.new('L', (s.w, s.h)); d = ImageDraw.Draw(im)
+        for p in polys: d.line([(int(round(x * R)) + s.c, int(np.floor((y - s.y0) * R))) for x, y in p], fill=255)
+        return np.asarray(im) / 255.
+    def outline(s, m, bright=1., glow=1., left=.0):
+        """Cream line with a warm glow, brighter on the side the light comes from."""
+        s.over(ORANGE, np.clip(s.blur(m, 2.4) * 1.25 + s.blur(m, .9) * .4, 0, .5) * glow * (1 - m))
+        t = np.clip(.60 - left * s.X / 160 + s.soft(18, 4) * .9 + s.grain(3) * .35, 0, 1)[..., None]; t = np.round(t * 4) / 4
         s.over(np.array(WARM) * (1 - t) + np.array(CREAM) * t, m * bright)
-    def star(s, x, y, size, k=1.):
-        """A small glint of light."""
-        dx, dy = s.X - x, s.Y - y
-        v = np.exp(-(np.abs(dx) / size) ** .9 * 3 - (dy / .55) ** 2) + np.exp(-(np.abs(dy) / size) ** .9 * 3 - (dx / .55) ** 2) + np.exp(-(dx ** 2 + dy ** 2) / 1.6)
-        s.over(WHITE, np.clip(v, 0, 1) * k)
-    def paste(s, im, x, y):
-        a = np.zeros((s.h, s.w, 4)); im = np.asarray(im).astype(float); x, y = round((x - s.x0) * s.r), round((y - s.y0) * s.r)
-        ax, ay, bx, by = max(x, 0), max(y, 0), min(x + im.shape[1], s.w), min(y + im.shape[0], s.h)
-        a[ay:by, ax:bx] = im[ay - y:by - y, ax - x:bx - x]; s.over(a[..., :3], a[..., 3] / 255)
-    def image(s): return Image.fromarray(np.dstack([np.clip(s.rgb, 0, 255), s.a * 255]).astype(np.uint8), 'RGBA')
+    def dots(s, pts, col, al):
+        for x, y in pts:
+            i, j = int(round(x * R)) + s.c, int(np.floor((y - s.y0) * R))
+            if 0 <= i < s.w and 0 <= j < s.h: k = np.zeros((s.h, s.w)); k[j, i] = al; s.over(col, k)
+    def glint(s, x, y, n=2):
+        """A little pixel star."""
+        s.dots([(x, y)], WHITE, 1)
+        for q in range(1, n + 1): s.dots([(x + q / R, y), (x - q / R, y), (x, y + q / R), (x, y - q / R)], WHITE, .85 - .32 * (q - 1))
+    def paste(s, a, i, j):
+        k = np.zeros((s.h, s.w, 4)); a = np.asarray(a).astype(float); h, w = a.shape[:2]; k[j:j + h, i:i + w] = a; s.over(k[..., :3], k[..., 3] / 255)
+    def image(s): return Image.fromarray(np.dstack([np.clip(s.rgb, 0, 255), np.clip(s.a, 0, 1) * 255]).astype(np.uint8), 'RGBA')
 
-def ramp(v, stops):
-    v = np.clip(v, 0, 1); ks = [k for k, _ in stops]
-    return np.dstack([np.interp(v, ks, [c[i] for _, c in stops]) for i in range(3)])
-def ell(cx, cy, rx, ry, a=0, b=360, n=160):
+def ell(rx, ry, cy, a=0, b=360, n=120, cx=0):
     t = np.radians(np.linspace(a, b, n)); return [(cx + rx * np.cos(k), cy + ry * np.sin(k)) for k in t]
 def interp(p):
     ys, hs = zip(*p); return lambda y: np.interp(y, ys, hs)
-def curve(p, n=160):
-    """A smooth line through profile points."""
-    ys, hs = np.array(p, float).T; y = np.linspace(ys[0], ys[-1], n); h = np.interp(y, ys, hs)
-    k = np.hanning(15); k /= k.sum(); q = np.convolve(np.pad(h, 7, mode='reflect', reflect_type='odd'), k, 'valid'); return y, q
-def fill(c, hw, y0, y1, ry):
-    """Antialiased inside of a glass from y0 to y1, its floor curved by ry; and u, -1..1 across."""
-    h = np.maximum(hw(c.Y), 1e-3); u = c.X / h; f = .7 / c.r
-    lo = y1 + ry * np.sqrt(np.clip(1 - u ** 2, 0, 1))
-    return ss(-f, f, h - np.abs(c.X)) * ss(-f, f, c.Y - y0) * ss(-f, f, lo - c.Y), u
-def oval(c, cx, cy, rx, ry):
-    d = np.hypot((c.X - cx) / rx, (c.Y - cy) / ry); return ss(1 + 1.2 / c.r / ry, 1 - 1.2 / c.r / ry, d)
-
-def crystal(c, u, y0, y1, bow, step, rows, on, light, dark, k=1.):
-    """Diamond cuts running round a glass: every facet bevelled, with bright edges."""
-    th = np.arcsin(np.clip(u, -1, 1)); t = (c.Y - bow * np.cos(th) - y0) / (y1 - y0)
-    on = on * ss(0, .02, t) * ss(1, .98, t) * ss(1.0, .93, np.abs(u))
-    A, B = th / step + t * rows, th / step - t * rows; fa, fb = A % 1, B % 1
-    w = .035 + .03 * np.abs(u)
-    edge = np.maximum(ss(w * 1.9, w * .5, np.minimum(fa, 1 - fa)), ss(w * 1.9, w * .5, np.minimum(fb, 1 - fb)))
-    face = (fa - .5) * .9 - (fb - .5) * .5
-    r = np.random.default_rng(8).random((80, 80)); sp = r[(np.floor(A).astype(int) + 40) % 80, (np.floor(B).astype(int) + 40) % 80]
-    c.over(light, on * np.clip(face, 0, 1) * (.42 + .5 * (sp > .72)) * k)
-    c.over(dark, on * np.clip(-face, 0, 1) * .62 * k)
-    c.over(dark, on * np.roll(edge, round(1.2 * c.r), axis=0) * .30 * k)
-    c.over(light, on * edge * (.44 + .34 * (sp > .5)) * k)
-    # sparks where the cuts cross
-    x = np.hypot(np.minimum(fa, 1 - fa), np.minimum(fb, 1 - fb)); c.over(WHITE, on * ss(.10, .02, x) * (sp > .55) * .85 * k)
+def inside(c, hw, y0, y1, ry):
+    h = np.maximum(hw(c.Y), 1e-3); u = c.X / h
+    return ((np.abs(u) <= 1) & (c.Y >= y0) & (c.Y <= y1 + ry * np.sqrt(np.clip(1 - u ** 2, 0, 1)))) * 1., np.clip(u, -1, 1)
+def oval(c, rx, ry, cy, cx=0): return (((c.X - cx) / rx) ** 2 + ((c.Y - cy) / ry) ** 2 <= 1) * 1.
 
 
 # ------------------------------------------------------------- Old Fashioned --
-def old_fashioned(r):
-    c = Canvas(-100, 268, 112, 512, r); X, Y = c.X, c.Y
+def old_fashioned():
+    c = Px(112, 262, 512); X, Y = c.X, c.Y
     hw = interp([(320, 80), (500, 71)]); inner = lambda y: hw(y) - 4.6
     rim, ry, full, floor, foot = 322, 17, 350, 458, 488
-    body, u = fill(c, hw, rim, foot, 11); mouth = oval(c, 0, rim, 80, ry)
-    c.over((255, 214, 176), np.maximum(body, mouth) * (.05 + .16 * np.clip(np.abs(u), 0, 1) ** 5))
-    # the thick base: bent, bright shapes
-    base, _ = fill(c, hw, floor, foot, 11)
-    v = .30 + .20 * np.sin(u * 11 + Y * .10) + .16 * np.sin(u * 23 - Y * .22) + .40 * bump(u, -.55, .09) + .30 * bump(u, .48, .07) + .22 * bump(u, .06, .05) + c.soft(9, 21) * .5 + .28 * ss(478, 497, Y)
-    c.over(ramp(v, [(0, (50, 15, 5)), (.3, (120, 46, 16)), (.55, (206, 104, 40)), (.78, (255, 190, 116)), (1, (255, 248, 230))]), base * .94)
+    body, u = inside(c, hw, rim, foot, 11); mouth = oval(c, 80, ry, rim); au = np.abs(u)
+    c.over((255, 206, 160), np.maximum(body, mouth) * (.05 + .20 * au ** 5 + .05 * (u < 0)))
+    c.over((255, 190, 120), mouth * ss(rim - 2, rim - 16, Y) * .10)
+    # the heavy base: light folded up inside thick glass
+    base, _ = inside(c, hw, floor, foot, 11)
+    v = .24 + .22 * np.sin(u * 10 + Y * .13) + .15 * np.sin(u * 21 - Y * .24) + .50 * bump(u, -.60, .10) + .34 * bump(u, .44, .10) + .22 * bump(u, .05, .06) + c.soft(8, 21) * .5 + .30 * ss(480, 498, Y) - .12 * u
+    c.over(c.ramp(v, [(0, (44, 13, 6)), (.25, (98, 32, 12)), (.48, (176, 78, 28)), (.68, (240, 150, 76)), (.86, (255, 214, 148)), (1, (255, 248, 226))], 8), base * .95)
     # the whisky
-    liq, ul = fill(c, inner, full, floor, 11); top = (Y - full) / (floor - full); a = np.clip(np.abs(ul), 0, 1)
-    v = .58 - .32 * a ** 3 + .18 * np.exp(-((ul + .05) ** 2 / .22 + (top - .48) ** 2 / .14)) - .26 * top + c.soft(26, 7) * .20 + c.soft(8, 8) * .08 + c.soft(3, 9, 9) * .05
-    v += .26 * bump(ul, .66, .05) * (top > .08) + .14 * bump(ul, -.80, .03) + .20 * ss(.86, 1.05, top)
-    amber = [(0, (84, 22, 2)), (.22, (146, 48, 4)), (.44, (206, 86, 10)), (.62, (238, 128, 26)), (.8, (255, 178, 66)), (1, (255, 230, 152))]
-    c.over(ramp(v, amber), liq * .97); c.over((60, 14, 2), liq * ss(.93, 1, a) * .5)
-    # its surface: brighter towards the lamp, with rings round the ice
-    sf = oval(c, 0, full + 1, inner(full), 13)
-    c.over(ramp(.70 + c.soft(18, 5) * .22 - .16 * (Y - full) / 13, amber), sf * .97)
-    q = np.hypot(X / 1.0, (Y - full - 1) / .175); c.over((255, 236, 180), sf * bump(q, 63, 1.4) * .40); c.over((150, 54, 6), sf * bump(q, 66, 1.6) * .35)
-    c.over((255, 232, 170), sf * bump(np.hypot(X / inner(full), (Y - full - 1) / 13), .97, .018) * .75)
-    # one clear block of ice
-    size = 80; px = round(size * r); dry, wet = (fine(bar.cube(px * 2, .055, w, .38), 2) for w in (False, True))
-    n = dry.width; bb = dry.getbbox(); top_y = 317; water = 359; cut = round((water - top_y) * r) + bb[1]
-    X_, Y_ = np.meshgrid(np.arange(n), np.arange(n)); line = cut - .30 * np.abs(X_ - n / 2 + .1 * px)
-    for im, on in ((wet, Y_ >= line), (dry, Y_ < line)):
-        t = np.asarray(im).copy(); t[..., 3] = t[..., 3] * on; c.paste(t, 1 - n / 2 / r, top_y - bb[1] / r)
-    m = c.lines([[(-46, water - 11.6), (-7, water), (50, water - 17)]], 1.1); c.over((255, 244, 222), m * .6)
-    c.over((255, 190, 90), c.blur(m, 1.5) * .35)
-    # tiny bubbles caught round the ice
+    liq, ul = inside(c, inner, full, floor, 11); top = (Y - full) / (floor - full); a = np.abs(ul)
+    amber = [(0, (72, 18, 6)), (.16, (112, 32, 6)), (.32, (158, 54, 6)), (.48, (204, 84, 10)), (.63, (236, 122, 24)), (.78, (252, 166, 56)), (.9, (255, 206, 104)), (1, (255, 236, 168))]
+    v = .50 - .30 * a ** 3 - .10 * ul - .16 * top + c.soft(30, 7) * .22 + c.soft(9, 8) * .12 + c.grain(9) * .06
+    v += .26 * np.exp(-((ul + .30 - top * .5) ** 2 / .05 + (top - .45) ** 2 / .22))                       # the light crossing it, down to the right
+    v += .30 * bump(ul, .66, .06) * (top > .06) + .20 * bump(ul, -.90, .05) + .30 * ss(.84, 1.04, top) * (ul > -.2)
+    swirl = np.sin(X * .075 + Y * .11 + c.soft(34, 12) * 9); v += .07 * (swirl > .72) - .06 * (swirl < -.80)
+    c.over(c.ramp(v, amber, 13), liq * .98); c.over((62, 14, 4), liq * (a > .955) * .55)
+    # its surface, with a bright meniscus
+    sf = oval(c, inner(full), 13, full + 1)
+    c.over(c.ramp(.66 - .12 * ul - .10 * (Y - full) / 13 + c.soft(15, 5) * .32 + c.grain(6) * .05, amber, 13), sf * .98)
+    c.over((255, 232, 164), c.lines([ell(inner(full) - 1, 12.4, full + 1, 8, 172)]) * .62); c.over((130, 42, 4), c.lines([ell(inner(full) - 1, 12, full + 3.4, 12, 168)]) * .40)
+    c.over((255, 240, 190), c.lines([ell(58, 9, full + .6, 196, 250), ell(66, 11, full + 1, 292, 330)]) * .55)
+    # one clear block of ice, floating
+    size = round(80 * R); dry, wet = (bar.cube(size * 2, .06, w, .8)[1::2, 1::2] for w in (False, True))
+    n = dry.shape[0]; ys = np.nonzero(dry[..., 3].max(axis=1))[0]; j0 = round((316 - c.y0) * R) - ys[0]; i0 = c.c - n // 2 + 1
+    wl = (360 - c.y0) * R - j0; J, I = np.mgrid[0:n, 0:n]; line = wl - .30 * np.abs(I - n / 2 + .1 * size)
+    for im, on in ((wet, J >= line), (dry, J < line)):
+        t = im.copy().astype(float); t[..., 3] *= on * (.80 if im is dry else .82)
+        if im is dry: t[..., :3] = t[..., :3] * (1, .92, .80)
+        c.paste(t, i0, j0)
+    wx = lambda x: 360 - .30 * abs(x + 8)
+    c.over((255, 246, 222), c.lines([[(-49, wx(-49)), (-8, wx(-8)), (50, wx(50))]]) * .72); c.over((150, 54, 8), c.lines([[(-49, wx(-49) + 2), (-8, wx(-8) + 2), (50, wx(50) + 2)]]) * .35)
     g = np.random.default_rng(31)
-    for _ in range(46):
-        bx, by, br = g.uniform(-66, 66), g.uniform(368, 452), g.uniform(.45, 1.1)
-        d = np.hypot(X - bx, Y - by); c.over((255, 232, 176), ss(br, br * .5, np.abs(d - br * .7)) * liq * g.uniform(.25, .6))
-    crystal(c, u, 408, 470, 12, np.radians(20), 2, body * (Y > 404), (255, 222, 164), (74, 20, 2))
-    ring = c.lines([ell(0, y, hw(y), 12, 3, 177) for y in (402, 407.5)], 1.0); c.over((255, 230, 184), ring * .62)
-    c.outline(c.lines([ell(0, floor, inner(floor), 11, 0, 180)], 1.1), .8, 0)
-    # light down the walls, and the legs the whisky leaves
-    st = lambda a0, a1, y0, y1: ss(a0 - .012, a0 + .012, u) * ss(a1 + .012, a1 - .012, u) * ss(y0 - 2, y0 + 3, Y) * ss(y1 + 6, y1 - 14, Y)
-    c.over(CREAM, st(-.87, -.71, 334, 402) * (.60 - .26 * ss(334, 404, Y))); c.over(CREAM, st(-.675, -.645, 336, 398) * .34)
-    c.over(CREAM, st(.80, .86, 334, 400) * .34); c.over(WHITE, st(-.845, -.815, 338, 380) * .5)
-    for a0, y1 in ((-.42, 345), (-.12, 341), (.27, 346), (.52, 343)): c.over((255, 206, 140), bump(u, a0, .012) * ss(338, 341, Y) * ss(y1 + 3, y1, Y) * .35 * body)
-    walls = [[(s * 80, rim), (s * 71, foot)] for s in (-1, 1)]
-    c.outline(c.lines([ell(0, rim, 80, ry), *walls, ell(0, foot, 71, 11, 0, 180)], 1.5))
-    c.over(WHITE, c.lines([ell(0, rim, 80, ry, 198, 236), ell(0, rim, 80, ry, 60, 96), ell(0, foot, 71, 11, 70, 128)], 1.5) * .9)
-    peel(c); c.star(-52, 335.2, 8, .95); c.star(-38, 484, 6, .8); c.star(30, 497.5, 5, .8)
-    return c.image(), 100 * r, (foot + 11 - 268) * r
-
-def fine(a, k):
-    """Shrink a painted image k times (premultiplied), which smooths its edges."""
-    a = a.astype(float); a = a[:a.shape[0] // k * k, :a.shape[1] // k * k]; al = a[..., 3:] / 255
-    m = lambda v: v.reshape(v.shape[0] // k, k, v.shape[1] // k, k, -1).mean(axis=(1, 3))
-    q = m(al); return Image.fromarray(np.clip(np.dstack([m(a[..., :3] * al) / np.maximum(q, 1e-6), q * 255]), 0, 255).astype(np.uint8), 'RGBA')
+    c.dots([(g.uniform(-66, 66), g.uniform(372, 450)) for _ in range(26)], (255, 226, 160), .55)
+    # cut crystal: every diamond has a lit and a shaded side
+    y0c, y1c, st = 412, 470, 22.5; th = np.degrees(np.arcsin(u)); t = (Y - 12 * np.cos(np.radians(th)) - y0c) / (y1c - y0c); on = body * (t > 0) * (t < 1) * (au < .985)
+    A, B = th / st + t * 2, th / st - t * 2; fa, fb = A % 1, B % 1; sp = np.random.default_rng(8).random((60, 60))[(np.floor(A).astype(int) + 30) % 60, (np.floor(B).astype(int) + 30) % 60]
+    up = fa + (1 - fb)                                                                                     # 0 at the top of a diamond, 2 at its foot
+    c.over((255, 206, 128), on * (fa < .5) * (fb < .5) * (.16 + .30 * (sp > .62))); c.over((56, 12, 2), on * (fa > .5) * (fb > .5) * .34)
+    c.over((255, 236, 184), on * (up < .55) * (sp > .35) * .34); c.over((84, 22, 4), on * (up > 1.5) * .24)
+    cuts = []
+    for s0 in np.arange(-180, 181, st):
+        for d in (1, -1):
+            q = np.linspace(0, 1, 30); an = np.radians(s0 + d * q * 45); yy = y0c + q * (y1c - y0c); ok = np.cos(an) > .15
+            p = [(hw(y) * np.sin(k), y + 12 * np.cos(k)) for y, k, o in zip(yy, an, ok) if o]
+            if len(p) > 2: cuts.append(p)
+    m = c.lines(cuts); c.over((64, 16, 2), np.roll(m, 1, 0) * (1 - m) * .42)
+    c.over((255, 222, 160), m * (.52 + .34 * (c.soft(16, 31) - .12 * u > 0)))
+    c.over((255, 230, 180), c.lines([ell(hw(y0c), 12, y0c, 4, 176)]) * .72); c.over((90, 26, 4), c.lines([ell(hw(y0c), 12, y0c - 2, 4, 176)]) * .35); c.over((255, 230, 180), c.lines([ell(hw(y0c - 6), 12, y0c - 6, 4, 176)]) * .55)
+    c.outline(c.lines([ell(inner(floor), 11, floor, 0, 180)]), .85, 0)
+    # light down the walls
+    stp = lambda a0, a1, y0, y1: (u > a0) * (u < a1) * (Y > y0) * (Y < y1)
+    c.over(CREAM, stp(-.88, -.72, 338, 406) * (.66 - .10 * np.floor((Y - 338) / 17))); c.over(WHITE, stp(-.86, -.81, 341, 380) * .55)
+    c.over(CREAM, stp(-.67, -.635, 340, 396) * .38); c.over(CREAM, stp(.80, .86, 340, 402) * .30); c.over((255, 176, 90), stp(.885, .95, 352, 440) * .30)
+    c.over((255, 196, 120), body * bump(Y, 345, 2) * (np.sin(u * 17) > .55) * .25)
+    c.outline(c.lines([ell(80, ry, rim), [(-80, rim), (-71, foot)], [(80, rim), (71, foot)], ell(71, 11, foot, 0, 180)]), left=.45)
+    c.over(WHITE, c.lines([ell(80, ry, rim, 186, 232), ell(80, ry, rim, 100, 140), [(-79, 336), (-76, 396)]]) * .85)
+    peel(c); c.glint(-54, 335, 2); c.glint(-37, 482, 1); c.glint(33, 430, 1)
+    return c
 
 def peel(c):
-    """A curl of orange over the rim, zest outside and pith inside."""
-    X, Y = c.X, c.Y; n = 1100; t = np.linspace(0, 1, n)
-    ax, ay = 70 - 14 * t, 288 + 84 * t; ph = t * np.pi * 3.1 - .5; R_ = 15 * (1 - .35 * t); wd = 10.8 * np.sin(np.pi * np.clip(t * .92 + .06, 0, 1)) ** .5
-    col = np.zeros((c.h, c.w, 3)); dep = np.full((c.h, c.w), -9e9); al = np.zeros((c.h, c.w))
-    pores = np.random.default_rng(42).random((c.h, c.w)); pores = np.asarray(Image.fromarray((pores * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(.55 * c.r))).astype(float) / 255 - .5
-    zest = [(0, (150, 44, 0)), (.3, (224, 90, 4)), (.55, (254, 138, 18)), (.8, (255, 184, 60)), (1, (255, 234, 150))]; pith = [(0, (190, 104, 46)), (.5, (246, 200, 134)), (1, (255, 242, 210))]
+    """A curl of orange over the rim: dimpled zest outside, pale pith inside."""
+    X, Y = c.X, c.Y; n = 700; t = np.linspace(0, 1, n)
+    ax, ay = 70 - 14 * t, 286 + 86 * t; ph = t * np.pi * 3.1 - .5; Rr = 16 * (1 - .33 * t); wd = 11.4 * np.sin(np.pi * np.clip(t * .92 + .06, 0, 1)) ** .5
+    col, dep, on = np.zeros((c.h, c.w, 3)), np.full((c.h, c.w), -9e9), np.zeros((c.h, c.w), bool)
+    zest = [(0, (140, 40, 4)), (.25, (206, 78, 4)), (.48, (244, 122, 14)), (.68, (255, 160, 36)), (.85, (255, 200, 84)), (1, (255, 236, 160))]; pith = [(0, (168, 88, 44)), (.45, (232, 176, 112)), (.75, (252, 220, 166)), (1, (255, 244, 214))]
+    pores = c.grain(42)
     for i in range(n):
-        x_, z_ = ax[i] + R_[i] * np.cos(ph[i]), R_[i] * np.sin(ph[i]); y_ = ay[i] + z_ * .28; w = wd[i] * .8
-        i0, i1 = int((x_ - 1.2 - c.x0) * c.r), int((x_ + 1.2 - c.x0) * c.r) + 1; j0, j1 = int((y_ - w - 1 - c.y0) * c.r), int((y_ + w + 1 - c.y0) * c.r) + 1
-        sl = (slice(max(j0, 0), j1), slice(max(i0, 0), i1)); dy = Y[sl] - y_; m = (np.abs(dy) < w) & (z_ > dep[sl]); k = dy / max(w, 1)
-        lit = .60 + .32 * np.cos(ph[i] - 1.9) - .16 * k
-        q = ramp(lit + pores[sl] * .9, zest) if z_ > 0 else ramp(lit + pores[sl] * .5, pith)
-        if z_ > 0: q = np.where((np.abs(k) > .84)[..., None], np.array((255, 222, 156.)), q)
-        col[sl] = np.where(m[..., None], q, col[sl]); dep[sl] = np.where(m, z_, dep[sl]); al[sl] = np.maximum(al[sl], m * ss(1.02, .92, np.abs(k)))
-    al = np.maximum(c.blur(al, .22), al * (c.blur(al, .3) > .85))
-    c.over(ORANGE, c.blur(al, 2.4) * .4 * (1 - al)); c.over(col, al)
+        x_, z_ = ax[i] + Rr[i] * np.cos(ph[i]), Rr[i] * np.sin(ph[i]); y_ = ay[i] + z_ * .28; w = wd[i] * .8; dy = Y - y_
+        m = (np.abs(X - x_) < .95) & (np.abs(dy) < w) & (z_ > dep)
+        if not m.any(): continue
+        lit = .60 + .30 * np.cos(ph[i] - 2.2) - .24 * dy / max(w, 1); q = c.ramp(lit + pores * (.30 if z_ > 0 else .12), zest if z_ > 0 else pith, 7, .4)
+        if z_ > 0: q = np.where((dy > w - 1.6)[..., None], np.array((255, 220, 150.)), q)
+        col[m] = q[m]; dep[m] = z_; on |= m
+    P = on * 1.; c.over(ORANGE, c.blur(P, 1.8) * .42 * ~on); c.over(col, P)
+    c.over((128, 38, 6), on * ~(np.roll(on, -1, 0) & np.roll(on, -1, 1)) * .45)
 
 
 # --------------------------------------------------------------- Kir Royale --
-def raspberry(r):
-    c = Canvas(-20, -22, 20, 22, r); X, Y = c.X, c.Y; g = np.random.default_rng(4)
-    c.over((90, 2, 18), oval(c, 0, -.5, 9.5, 11.5))
-    seeds = []
-    for y, w, n in ((-10, 5.4, 3), (-6.2, 8.2, 4), (-2, 9.6, 5), (2.2, 8.6, 4), (6, 6.2, 3), (9.4, 3.0, 2), (11.4, 0, 1)):
-        for x in np.linspace(-w, w, n): seeds.append((x + g.normal(0, .3), y + g.normal(0, .3), 3.7 + g.normal(0, .15)))
-    for x, y, q in sorted(seeds, key=lambda s: -(s[0] ** 2 + s[1] ** 2)):     # the nearest beads last
-        dx, dy = (X - x) / q, (Y - y) / q; d = np.hypot(dx, dy); nz = np.sqrt(np.clip(1 - d ** 2, 0, 1)); m = ss(1.06, .94, d)
-        shade = 1 - .45 * np.hypot(x / 14, y / 16) ** 2
-        v = (.12 + .72 * np.clip(-.45 * dx - .6 * dy + .62 * nz, 0, 1) + .22 * bump(d, .82, .12) * (dx + dy > .3)) * shade
-        c.over(ramp(v, [(0, (82, 0, 18)), (.3, (150, 8, 34)), (.55, (214, 26, 54)), (.8, (252, 92, 102)), (1, (255, 180, 170))]), m)
-        c.over((255, 238, 230), ss(.30, .12, np.hypot(dx + .36, dy + .42)) * .9 * shade)
-    return c
+def raspberry():
+    """The bar's raspberry, from the berries in the mockup, a little larger."""
+    root = os.path.dirname(_dir); t = np.asarray(Image.open(os.path.join(root, 'design', 'main-lemon.webp')).convert('RGB').crop((768, 648, 844, 724))).astype(float); y, x = np.mgrid[0:76, 0:76]
+    al = np.clip((t[..., 0] - 78) / 30, 0, 1) * np.clip((t[..., 0] - t[..., 1] - 28) / 24, 0, 1) * (((x - 29.5) / 18.5) ** 2 + ((y - 44.5) / 19.5) ** 2 <= 1)
+    al = np.maximum(al, ((x - 29.5) / 14) ** 2 + ((y - 45) / 15.5) ** 2 <= 1)
+    im = Image.fromarray(np.dstack([t, al * 255]).astype(np.uint8), 'RGBA').crop((10, 24, 50, 65)).resize((23, 24), Image.LANCZOS).filter(ImageFilter.UnsharpMask(.8, 90, 0))
+    a = np.asarray(im).copy(); y, x = np.mgrid[0:24, 0:23]; edge = ((x - 11) / 9.2) ** 2 + ((y - 12) / 10) ** 2 > 1
+    a[..., 3] = ((a[..., 3] > 120) & ~(edge & (a[..., 0] < 105))) * 255; return Image.fromarray(a, 'RGBA')
 
-def kir(r):
-    c = Canvas(-66, 144, 66, 520, r); X, Y = c.X, c.Y; g = np.random.default_rng(76)
-    prof = [(164, 32), (190, 35), (220, 37.5), (255, 38.5), (290, 37), (318, 32.5), (338, 26.5), (354, 19), (366, 12), (374, 7.5), (384, 5), (400, 4), (440, 3.5), (462, 4.2), (474, 6.5), (483, 11), (490, 19), (495, 31)]
-    ys, hs = curve(prof, 400); hw = lambda y: np.interp(y, ys, hs); inner = lambda y: np.maximum(hw(y) - 3.4, .8)
-    rim, ry, full, tip = 164, 7.5, 188, 366
-    # foot and stem
-    f = oval(c, 0, 501, 49, 11.5); an = np.arctan2((Y - 501) / 11.5, X / 49); rr = np.hypot(X / 49, (Y - 501) / 11.5)
-    v = .26 + .30 * np.clip(np.sin(an * 5 + .6), 0, 1) ** 3 + .30 * bump(rr, .80, .07) + .55 * np.exp(-((X + 2) / 5) ** 2) * (Y > 500) + .22 * np.clip(np.sin(an * 9 - 1), 0, 1) ** 6
-    c.over(ramp(v, [(0, (60, 18, 10)), (.35, (140, 58, 30)), (.65, (226, 134, 78)), (.85, (255, 210, 160)), (1, (255, 246, 226))]), f * .80)
-    leg, us = fill(c, hw, 362, 494, 3); us = np.clip(us, -1, 1)
-    v = .22 + .75 * bump(us, -.56, .16) + .50 * bump(us, .60, .12) + .18 * bump(us, .1, .2) + c.soft(20, 60, 26) * .22
-    c.over(ramp(v, [(0, (66, 18, 12)), (.35, (150, 58, 34)), (.65, (238, 146, 96)), (.85, (255, 216, 172)), (1, (255, 250, 236))]), leg * .92)
-    c.over((236, 60, 84), leg * ss(408, 366, Y) * .42)                   # the drink's colour runs into the stem
-    c.outline(c.lines([ell(0, 501, 49, 11.5)], 1.2), .95, .8)
-    c.over(WHITE, c.lines([ell(0, 501, 49, 11.5, 62, 112), ell(0, 501, 39, 8.2, 200, 250)], 1.2) * .85)
-    # the bowl
-    bowl, u = fill(c, hw, rim, 372, 0)
-    c.over((255, 216, 184), np.maximum(bowl, oval(c, 0, rim, 32, ry)) * (.06 + .18 * np.clip(np.abs(u), 0, 1) ** 5))
-    liq, ul = fill(c, inner, full, tip, 0); d = np.clip((Y - full) / (tip - full), 0, 1); a = np.clip(np.abs(ul), 0, 1)
-    stops = [(0, (255, 184, 134)), (.14, (255, 146, 116)), (.34, (250, 92, 100)), (.56, (222, 42, 86)), (.78, (162, 14, 64)), (1, (98, 4, 42))]
-    wisp = np.sin(X * .16 + c.soft(26, 70) * 9 + Y * .045) * .055 * ss(.25, .6, d)       # cassis curling up
-    col = ramp(d + wisp + c.soft(22, 71) * .12 + c.soft(8, 72) * .05, stops) * (1.02 + .24 * bump(ul, -.12, .34) - .34 * a ** 4)[..., None]
-    c.over(np.clip(col, 0, 255), liq * .97)
-    c.over((255, 214, 176), liq * np.exp(-((ul - .05) ** 2 / .20 + (d - .30) ** 2 / .05)) * .30)
-    c.over((255, 206, 176), liq * bump(ul, .76, .05) * (.42 - .22 * d)); c.over((70, 0, 26), liq * ss(.90, 1, a) * .45); c.over((255, 150, 150), liq * bump(d, .95, .05) * bump(ul, 0, .6) * .5)
-    # champagne: fine strings of bubbles, and a few larger ones
-    for lane in np.linspace(-.72, .72, 11):
-        y = tip - g.uniform(8, 30); w = g.uniform(0, 6)
-        while y > full + 7:
-            x = lane * inner(y) + np.sin(y * .10 + w) * .9; q = .40 + .55 * (1 - (y - full) / 180) + g.uniform(-.12, .2)
-            c.over((255, 234, 214), ss(q + .35, q - .1, np.hypot(X - x, Y - y)) * g.uniform(.45, .95)); y -= g.uniform(4, 9)
-    for _ in range(30):
-        y = g.uniform(full + 12, 345); x = g.uniform(-.82, .82) * inner(y); q = g.uniform(1.1, 2.1); e = np.hypot(X - x, Y - y)
-        c.over((255, 226, 208), ss(.5, .1, np.abs(e - q)) * .55); c.over(WHITE, ss(.7, .2, np.hypot(X - x + q * .35, Y - y + q * .4)) * .9)
-    sf = oval(c, 0, full, inner(full), 5.6)
-    c.over(ramp(.05 + c.soft(12, 75) * .16 + .10, stops), sf * .97)
-    for i in range(150):                                                  # the mousse round the edge
-        k = g.uniform(0, 2 * np.pi); q = g.normal(.93, .05); x, y = np.cos(k) * inner(full) * min(q, .99), full + np.sin(k) * 5.6 * min(q, .99); z = g.uniform(.5, 1.05)
-        c.over((255, 232, 208), ss(z, z * .4, np.hypot(X - x, (Y - y) * 1.15)) * .75)
-    b = raspberry(r); im = np.asarray(b.image()).copy(); im[..., 3] = im[..., 3] * (1 - .38 * ss(full + 1, full + 5, b.Y + full + 2.5)); c.paste(im, -20 - 1, full + 2.5 - 22)
-    c.over((255, 226, 198), c.lines([ell(-1, full + 2.4, 12.4, 3, 8, 172)], .9) * .75)
-    # light on the glass
-    st = lambda a0, a1, y0, y1: ss(a0 - .02, a0 + .02, u) * ss(a1 + .02, a1 - .02, u) * ss(y0 - 2, y0 + 4, Y) * ss(y1, y1 - 60, Y)
-    c.over(CREAM, st(-.78, -.54, 176, 346) * .58); c.over(WHITE, st(-.74, -.68, 182, 300) * .5); c.over(CREAM, st(-.47, -.43, 184, 300) * .26); c.over(CREAM, st(.80, .87, 178, 330) * .36)
-    # a chilled glass: beads of condensation low on the bowl
-    for _ in range(58):
-        y = g.uniform(206, 352); x = g.choice([-1, 1]) * g.uniform(.30, .92) * hw(y); q = g.uniform(.5, 1.25); e = np.hypot(X - x, (Y - y) * .86)
-        c.over((90, 6, 30), ss(q + .3, q - .2, e) * .28); c.over((255, 214, 204), ss(q, q * .2, np.hypot(X - x - q * .25, Y - y - q * .4)) * .42); c.over(WHITE, ss(.5, .1, np.hypot(X - x + q * .3, Y - y + q * .35)) * .85)
-    c.outline(c.lines([[(s * h, y) for y, h in zip(ys, hs)] for s in (-1, 1)], 1.35))
-    gold = c.lines([ell(0, rim, 32, ry)], 1.6); band = fill(c, hw, rim + 1, rim + 4.4, ry)[0] * (1 - fill(c, hw, rim + .5, rim + .6, ry)[0])
-    c.over(ramp(.50 + c.soft(7, 78) * .9 + .3 * bump(u, -.5, .2), [(0, (170, 90, 20)), (.5, (244, 178, 70)), (1, (255, 242, 184))]), band * .85)
-    c.outline(gold, 1, .9); c.over((255, 200, 92), gold * .8); c.over(WHITE, c.lines([ell(0, rim, 32, ry, 196, 240), ell(0, rim, 32, ry, 98, 128)], 1.6) * .85)
-    c.star(-17, 157.8, 9, 1); c.star(24, 246, 5, .55); c.star(-6, 512, 6, .85)
-    return c.image(), 66 * r, (512.5 - 144) * r
+KIR = dict(rim=164, ry=7.5, full=190, tip=369)
+_kp = [(164, 32), (190, 35), (220, 37.5), (255, 38.5), (290, 37), (318, 32.5), (338, 26.5), (354, 19), (366, 12), (374, 6)]
+kir_hw = interp(_kp); kir_inner = lambda y: np.maximum(kir_hw(y) - 3.4, 1)
 
-
-# ------------------------------------------------------------------- candle --
-def candle(r):
-    c = Canvas(-62, -16, 62, 116, r); X, Y = c.X, c.Y
-    hw = interp([(0, 50), (100, 46)]); body, u = fill(c, hw, 0, 98, 7); a = np.clip(np.abs(u), 0, 1)
-    fire = [(0, (92, 26, 6)), (.25, (168, 62, 10)), (.48, (232, 116, 24)), (.68, (255, 170, 60)), (.86, (255, 220, 126)), (1, (255, 250, 212))]
-    c.over(ramp(.30 + c.soft(16, 3) * .2, fire), oval(c, 0, 0, 50, 7.5) * .62)
-    q = np.hypot(X / 46, (Y - 56) / 48); v = 1.04 - .66 * q ** .9 - .12 * a ** 4 + c.soft(14, 1) * .12
-    c.over(ramp(v, fire), body * (.72 + .24 * ss(0, 30, Y)))
-    wax, _ = fill(c, lambda y: hw(y) - 4, 80, 92, 6); c.over(ramp(.80 - .5 * a ** 2 + c.soft(9, 2) * .16, fire), wax * .8)
-    c.over((255, 240, 180), oval(c, 0, 80, 44, 5) * .5); c.over((255, 252, 224), oval(c, 0, 80, 16, 2.4) * .7)
-    crystal(c, u, 16, 94, 7, np.radians(26), 1.5, body, (255, 236, 176), (120, 40, 4), .72)
-    # the flame
-    y0, y1 = 19, 77; t = np.clip((Y - y0) / (y1 - y0), 0, 1); wd = 22 * np.clip(t, 0, 1) ** 1.15 * np.clip(1 - t, 0, 1) ** .45; cx = 3.4 * np.sin((1 - t) * 2.4) * (1 - t)
-    e = np.where((Y > y0) & (Y < y1), np.abs(X - cx) / np.maximum(wd, .05), 9)
-    m = ss(1.12, .80, e); c.over((255, 176, 60), np.clip(c.blur(m, 6) * 1.2, 0, .9)); c.over((255, 214, 104), m); c.over((255, 246, 200), ss(.86, .35, e) * ss(.10, .34, t)); c.over(WHITE, ss(.55, .1, e) * ss(.34, .6, t) * ss(1, .86, t))
-    c.over((236, 120, 40), ss(.9, .5, e) * ss(.88, 1, t) * .7); c.over((60, 20, 8), ss(1.1, .6, np.abs(X)) * (Y > 71) * (Y < 80) * .85)
-    ring = c.lines([ell(0, y, hw(y), 7, 3, 177) for y in (12, 15.5)], .8); c.over((255, 238, 190), ring * .6)
-    c.over(WHITE, ss(-.86, -.83, u) * ss(-.72, -.75, u) * ss(8, 14, Y) * ss(88, 40, Y) * .5)
-    c.outline(c.lines([ell(0, 0, 50, 7.5), [(-50, 0), (-46, 98)], [(50, 0), (46, 98)], ell(0, 98, 46, 7, 0, 180)], 1.2), 1, .8)
-    c.over(WHITE, c.lines([ell(0, 0, 50, 7.5, 200, 238), ell(0, 0, 50, 7.5, 70, 110), ell(0, 98, 46, 7, 66, 120)], 1.2) * .9)
-    c.star(-31, 5.6, 6, .8)
-    return c.image(), 62 * r, 121 * r
+def kir():
+    """Returns the glass and drink, and what stays in front of the moving fizz."""
+    c = Px(64, 140, 520); X, Y = c.X, c.Y; rim, ry, full, tip = (KIR[k] for k in ('rim', 'ry', 'full', 'tip'))
+    # stem and foot: the bar's own, reduced to this grid
+    src = np.asarray(Image.open(bar.IMG('glass-kir.png')).convert('RGBA')).astype(np.float32); src[..., :3] *= src[..., 3:] / 255
+    iy = lambda y: round((y - c.y0) * R); x0 = 855 - (c.c + .5) / R - bar.X0; box = (x0, c.y0 - bar.Y0, x0 + c.w / R, c.y0 - bar.Y0 + c.h / R)
+    st = np.dstack([np.asarray(Image.fromarray(src[..., k]).resize((c.w, c.h), Image.BOX, box=box)) for k in range(4)])
+    al = st[..., 3] / 255; rgb = st[..., :3] / np.maximum(al, 1e-3)[..., None]
+    lum = rgb.mean(axis=-1, keepdims=True); fine = np.dstack([rgb[..., k] - c.blur(rgb[..., k] / 255, .9) * 255 for k in range(3)])
+    rgb = np.clip(rgb * 1.06 + fine * .9 + (lum - 120) * .12, 0, 255); rgb = np.round((rgb + (c.bay[..., None] - .5) * 10) / 14) * 14
+    c.over(rgb, al * (Y > 366))
+    c.over((240, 56, 92), (al > .5) * (Y > 366) * (np.abs(X) < 9) * ss(424, 372, Y) * .42)                             # berry red running into the stem
+    bowl, u = inside(c, kir_hw, rim, 374, 0); mouth = oval(c, 32, ry, rim)
+    c.over((255, 206, 170), np.maximum(bowl, mouth) * (.06 + .22 * np.abs(u) ** 5 + .04 * (u < 0)))
+    liq, ul = inside(c, kir_inner, full + 1, tip, 0); d = np.clip((Y - full) / (tip - full), 0, 1); a = np.abs(ul)
+    stops = [(0, (255, 206, 150)), (.10, (255, 178, 132)), (.24, (255, 140, 114)), (.38, (250, 98, 100)), (.52, (236, 58, 90)), (.66, (204, 30, 80)), (.80, (152, 12, 64)), (.92, (108, 6, 50)), (1, (70, 4, 38))]
+    plume = np.sin(X * .13 + c.soft(30, 70) * 10 + Y * .05)                                                # cassis curling through the champagne
+    v = .05 + d * .84 + c.soft(24, 71) * .16 + c.soft(8, 72) * .09 + c.grain(73) * .035 + .035 * (plume > .6) * bump(d, .45, .28) - .035 * (plume < -.7) * bump(d, .55, .28)
+    v += .14 * a ** 4 - .10 * np.exp(-((ul + .20 - d * .4) ** 2 / .06)) * (1 - .5 * d) + .05 * ul
+    c.over(c.ramp(v, stops, 17), liq * .98)
+    c.over((255, 226, 176), liq * np.exp(-((ul + .12) ** 2 / .06 + (d - .13) ** 2 / .012)) * .42)
+    c.over((255, 128, 132), liq * np.exp(-((ul - .22) ** 2 / .05 + (d - .70) ** 2 / .012)) * .42)          # light gathered low, away from the lamp
+    c.over((255, 190, 164), liq * (ul > .70) * (ul < .79) * (.44 - .26 * d)); c.over((255, 160, 150), liq * (a > .93) * (ul < 0) * .30); c.over((76, 2, 34), liq * (ul > .93) * .45)
+    c.outline(c.lines([[(s * h, y) for y, h in _kp] for s in (-1, 1)]), left=.5)
+    m = c.lines([ell(32, ry, rim, 180, 360)]); c.outline(m, 1, .6); c.over((255, 192, 80), m * .85)
+    # in front of the fizz
+    F = c.new(); stp = lambda a0, a1, y0, y1: (u > a0) * (u < a1) * (Y > y0) * (Y < y1)
+    F.over(CREAM, stp(-.78, -.54, rim + 12, 338) * np.clip(.62 - .10 * np.floor((Y - 176) / 32), .10, 1)); F.over(WHITE, stp(-.745, -.66, 184, 262) * .45)
+    F.over(CREAM, stp(-.47, -.42, 182, 286) * .26); F.over(CREAM, stp(.81, .88, rim + 14, 306) * .28)
+    r = np.random.default_rng(80)                                                                          # a chilled glass: a few drops on the outside
+    for _ in range(17):
+        y = r.uniform(214, 345); x = r.choice([-1, 1], p=[.35, .65]) * r.uniform(.28, .90) * kir_hw(y)
+        F.dots([(x, y)], WHITE, .85); F.dots([(x + 1.5, y), (x, y + 1.5)], (255, 190, 180), .45); F.dots([(x + 1.5, y + 1.5)], (92, 4, 40), .45)
+    band = inside(c, kir_hw, rim + 1, rim + 4.5, ry)[0] * (1 - inside(c, kir_hw, rim, rim - 1, ry)[0])
+    F.over(c.ramp(.46 - .22 * u + F.soft(6, 78) * .7, [(0, (150, 74, 18)), (.35, (222, 144, 44)), (.65, (252, 200, 94)), (1, (255, 246, 196))], 5), band * .92)
+    m = c.lines([ell(32, ry, rim, 0, 180)]); F.outline(m, 1, .8); F.over((255, 206, 104), m * .80); F.over(WHITE, c.lines([ell(32, ry, rim, 108, 142)]) * .9)
+    F.over(WHITE, c.lines([[(-kir_hw(y), y) for y in range(186, 286, 4)]]) * .7)
+    return c, F

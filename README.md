@@ -67,7 +67,8 @@ tools/build-assets.py   rebuilds public/img/ from design/ (needs Python, Pillow,
 tools/new-drinks.py     draws the drinks that have no mockup (run after build-assets.py)
 tools/icons.py          makes the list icons from the drinks' own art (used by both)
 tools/login-scene.py    paints the bar behind the log-in page (run last)
-tools/login_art.py      its finer Kir Royale, Old Fashioned and candle
+tools/login_art.py      its finer pixel-art Kir Royale and Old Fashioned
+public/login-fizz.js    the live fizz in the Kir Royale on the log-in page
 ```
 
 ## Changing the art

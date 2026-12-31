@@ -1,4 +1,8 @@
+import { startFizz } from './login-fizz.js';
+
 const $ = id => document.getElementById(id);
+
+startFizz($('fizz')).catch(() => {}); // only decoration: the page works without it
 
 let mode = 'login';
 const form = $('auth'), email = $('email'), pass = $('password'), submit = $('submit'), msg = $('msg');

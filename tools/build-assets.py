@@ -144,7 +144,7 @@ for k, y1 in PAGE_TOP.items():
         src = np.roll(bg, d, axis=0)
         paste(page, src, 28, y1 + 5, 104, y1 + 67)   # icon
         paste(page, src, 90, y1 + 8, 300, y1 + 61)   # name, overlapping the icon so no seam is left
-# (saved further down, once the Margharita's and Pinna Colada's icons are drawn)
+# (saved further down, once the icons made from the drinks are drawn)
 
 
 # ------------------------------------------------- moving parts of drinks --
@@ -463,20 +463,23 @@ for k, _, _ in DRINKS:
     a3 = np.maximum(alpha[..., None], 1e-3)
     col = np.clip((t - base * (1 - a3)) / a3, 0, 255)
     Image.fromarray(np.dstack([col, alpha * 255]).astype(np.uint8), 'RGBA').save(OUT(f'icon-{k}.png'), optimize=True)
-# Margharita, Pinna Colada: the mockup's list icons don't match the drinks (a
-# doubled rim and the wrong glass; no cherry), so theirs are the bar's own art,
+# Peach Iced Tea, Margharita, Pinna Colada: the mockup's list icons don't match
+# the drinks (no mint or peach; a doubled rim and the wrong glass; no cherry), so theirs are the bar's own art,
 # made small. Both the plain row on the page and the selected one use it.
 def small_icon(k, height, stem_x, foot):
     top = LEAF_Y
     c = Image.new('RGBA', (GX1 - GX0, GY1 - top))
     c.alpha_composite(Image.open(OUT(f'glass-{k}.png')), (0, GY0 - top))
-    for e in parts_manifest[k]:
+    order = ['ice', 'peach', 'mint', 'garnish']  # as the bar draws them
+    for e in sorted(parts_manifest[k], key=lambda e: order.index(e['kind'])):
         c.alpha_composite(Image.open(OUT(e['src'][5:])), (e['x'] - GX0, e['y'] - top))
     t = np.asarray(c).astype(np.float32)
     yy, xx = np.mgrid[top:GY1, GX0:GX1] + 0.5
     # only the glass: without the shine on the table around its foot
     fx, fy, rx, ry = foot
-    on = (yy < 455) | (((xx - fx) / rx) ** 2 + ((yy - fy) / ry) ** 2 <= 1) | (np.abs(xx - fx) < 12 + np.clip(yy - 462, 0, 30)) & (yy < fy)
+    on = (yy < 455) | (((xx - fx) / rx) ** 2 + ((yy - fy) / max(ry, 1)) ** 2 <= 1) | (np.abs(xx - fx) < 12 + np.clip(yy - 462, 0, 30)) & (yy < fy)
+    if k == 'peach':  # a straight glass, no foot
+        on = (yy < 455) | (np.abs(xx - fx) < rx) & (yy < fy)
     # lift the outline a little: it has to survive being made this small
     lum = t[..., :3].min(axis=2)
     al = np.where(t[..., 3] > 150, t[..., 3], 0) * on
@@ -502,6 +505,7 @@ def small_icon(k, height, stem_x, foot):
     page[y + 1:y + 69, IX0:IX1] = page[y + 1:y + 69, IX0:IX1] * (1 - ia) + i[..., :3] * ia
 
 
+small_icon('peach', 54, 855, (855, 499, 61, 0))
 small_icon('margarita', 52, 848, (848, 498, 70, 18))
 small_icon('pinacolada', 57, 847, (847, 498, 64, 18))
 save(page, OUT('main-bg.webp'))

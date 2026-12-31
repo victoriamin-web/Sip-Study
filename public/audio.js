@@ -134,7 +134,6 @@ export class SoundEngine {
     const t = this.ctx.currentTime + 0.01;
     switch (name) {
       case 'pop': this._blip(480, t, 0.12, 'sine', 0.18, 880); break;
-      case 'unpop': this._blip(700, t, 0.12, 'sine', 0.14, 380); break;
       case 'tick': this._blip(1200, t, 0.04, 'triangle', 0.05); break;
       case 'coin':
         this._blip(1318.5, t, 0.12, 'square', 0.05);

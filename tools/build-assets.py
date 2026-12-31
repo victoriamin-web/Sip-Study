@@ -6,9 +6,7 @@ The mockups are the source of truth for the look. This script:
     selected states, the drink glass) from the mockups by row-interpolating
     across small regions, giving clean backgrounds;
   * cuts each drink glass out of its own mockup as an RGBA sprite, matted
-    against the clean background;
-  * cuts the ten topping icons out of their tiles as RGBA sprites, so they can
-    be drawn on top of the drink.
+    against the clean background, with its ice, fruit and garnish as parts.
 
 Run from the repo root:  python3 tools/build-assets.py   (needs Pillow, numpy)
 """
@@ -110,18 +108,29 @@ erase(bg, 1401, 188, 1607, 472, 14)    # timer list (labels + selected box)
 erase(bg, 1452, 522, 1574, 568, 15)    # Start label
 erase(bg, 1452, 612, 1580, 654, 16)    # Pause label
 erase(bg, 1468, 698, 1572, 740, 17)    # End label
-# BGM: copy an empty radio over the selected one
-bg[671:700, 932:962] = bg[630:659, 932:962]
-# toppings: the icons are drawn live (so the grid can change), keep only the
-# tile frames; there are nine toppings, so the tenth tile goes entirely
-TILE_X = [392, 486, 580, 674, 768]
-TILE_Y = [648, 744]
-TS = 76
-bg_tiles = bg.copy()  # icons are cut from the untouched tiles below
-for i in range(10):
-    x, y = TILE_X[i % 5], TILE_Y[i // 5]
-    erase(bg, x + 8, y + 8, x + 68, y + 68, 30 + i)
-erase(bg, 762, 736, 853, 830, 40)
+# BGM: copy an empty radio over the selected one and its glow
+bg[662:710, 920:971] = bg[703:751, 920:971]
+# bottom panel: the mockups have Toppings on the left and BGM on the right. There
+# are no toppings to choose, so the track list takes the whole panel: its heading,
+# radios and names move left, the level bars stay, and the lines run right across.
+PX0, PX1, PY0, PY1 = 376, 1298, 582, 838
+SHIFT = 537                 # puts "BGM" where the "Toppings" heading was
+LEFT0, LEFT1 = 926, 1160    # heading, radios and names
+BARS0, BARS1 = 1238, 1290   # level bars and the right end of the lines
+LINE0, LINE1 = 1164, 1236   # nothing but the lines here
+plain = bg.copy()
+erase(plain, 905, PY0, PX1, PY1, 31)
+ink = bg - plain            # the BGM column on its own, glow included
+erase(bg, PX0, PY0, PX1, PY1, 30)
+line = np.median(ink[PY0:PY1, LINE0:LINE1], axis=1)[:, None, :]
+is_line = (line.max(axis=2, keepdims=True) > 14)
+panel = bg[PY0:PY1]
+panel[:, LEFT0 - SHIFT:LEFT1 - SHIFT] += ink[PY0:PY1, LEFT0:LEFT1]
+lines = line * is_line * np.clip((np.arange(BARS0 - LEFT0 + SHIFT) - 2) / 70, 0, 1)[None, :, None]  # fade in on the left
+n = LEFT1 - LEFT0
+panel[:, LEFT0 - SHIFT:LEFT1 - SHIFT] += np.maximum(lines[:, :n] - ink[PY0:PY1, LEFT0:LEFT1].clip(0), 0)
+panel[:, LEFT1 - SHIFT:BARS0] += lines[:, n:]
+panel[:, BARS0:BARS1] += ink[PY0:PY1, BARS0:BARS1]
 save(bg, OUT('main-bg.webp'))
 
 
@@ -410,28 +419,6 @@ for k, _, _ in DRINKS:
 with open(OUT('parts.json'), 'w') as fh:
     json.dump(parts_manifest, fh, indent=1)
 
-# topping icons: cut from the tiles of the mockup (5 x 2 grid, in the mockup's order);
-# whipped cream is no longer a topping, so its icon is not saved
-TOPPINGS = ['cherry', 'cream', 'chocolate', 'icecream', 'berries',
-            'orange', 'mint', 'flower', 'cinnamon', 'sparkles']
-src = shots['lemon']
-for i, tid in enumerate(TOPPINGS):
-    if tid == 'cream':
-        continue
-    x, y = TILE_X[i % 5], TILE_Y[i // 5]
-    t = src[y:y + TS, x:x + TS].copy()
-    # tile background colour, sampled away from the icon and the frame
-    ring = np.concatenate([t[6:12, 6:-6].reshape(-1, 3), t[-12:-6, 6:-6].reshape(-1, 3)])
-    base = np.median(ring, axis=0)
-    d = np.abs(t - base).max(axis=2)
-    alpha = np.clip((d - 18) / 40, 0, 1)
-    alpha[:7, :] = alpha[-7:, :] = alpha[:, :7] = alpha[:, -7:] = 0  # drop the tile frame
-    # un-premultiply against the tile colour so edges do not carry a dark fringe
-    a3 = np.maximum(alpha[..., None], 1e-3)
-    col = np.clip((t - base * (1 - a3)) / a3, 0, 255)
-    rgba = np.dstack([col, alpha * 255])
-    Image.fromarray(rgba.astype(np.uint8), 'RGBA').save(OUT(f'top-{tid}.png'), optimize=True)
-
 # selected-row highlight (drawn with mix-blend-mode: lighten over a row)
 hl = shots['lemon'][176:246, 26:302].copy()
 erase(hl, 13, 10, 262, 60, 20, side='right')
@@ -454,6 +441,9 @@ for i, (k, _, _) in enumerate(DRINKS):
 tb = shots['lemon'][288:362, 1398:1610].copy()
 erase(tb, 60, 14, 160, 58, 21)
 save(tb, OUT('sel-time.webp'))
-# selected radio button
-save(shots['lemon'][671:700, 932:962].copy(), OUT('radio-on.webp'))
+# selected radio button, its glow fading out in a circle
+r = shots['lemon'][664:708, 925:969]
+yy, xx = np.mgrid[0:44, 0:44] - 21.5
+al = np.clip((21 - np.hypot(yy, xx)) / 7, 0, 1) * 255
+Image.fromarray(np.dstack([r, al]).astype(np.uint8), 'RGBA').save(OUT('radio-on.webp'), quality=95, method=6)
 print('ok')

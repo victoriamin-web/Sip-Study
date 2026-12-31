@@ -9,7 +9,7 @@ button:focus-visible { outline: 1px dashed #f0b483; outline-offset: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* The page is drawn at a fixed size and scaled to fit the window. The frames,
-   headings, drink icons and topping icons are part of the background art. */
+   headings and drink icons are part of the background art. */
 .stage {
   position: absolute; left: 50%; top: 50%;
   transform-origin: 0 0;
@@ -74,20 +74,11 @@ button:focus-visible { outline: 1px dashed #f0b483; outline-offset: 2px; }
 }
 .toast.show { opacity: 1; }
 
-/* ---------------------------------------------------------- toppings -- */
-.toppings { inset: 0; pointer-events: none; }
-.tile { position: absolute; width: 80px; height: 80px; border-radius: 7px; pointer-events: auto; }
-.tile:hover:not(.locked) { background: rgba(255, 200, 140, .06); }
-.tile.on { box-shadow: inset 0 0 0 2px #ffd6a3, 0 0 14px rgba(255, 178, 102, .7), inset 0 0 16px rgba(255, 186, 112, .35); }
-.tile.locked::after { content: ''; position: absolute; inset: 3px; border-radius: 6px; background: rgba(24, 9, 5, .6); }
-.tile .ico { left: 2px; top: 2px; width: 76px; height: 76px; pointer-events: none; }
-.tile .price { right: 0; left: 0; bottom: 5px; justify-content: center; }
-
 /* --------------------------------------------------------------- BGM -- */
 .bgm { inset: 0; pointer-events: none; }
-.track { position: absolute; left: 928px; width: 358px; height: 40px; border-radius: 6px; pointer-events: auto; }
+.track { position: absolute; left: 391px; width: 895px; height: 40px; border-radius: 6px; pointer-events: auto; }
 .track:hover { background: rgba(255, 200, 140, .05); }
-.radio-on { left: 932px; width: 30px; height: 29px; transition: top .2s ease; }
+.radio-on { left: 388px; width: 44px; height: 44px; transition: top .2s ease; }
 .eq {
   left: 1244px; width: 28px; height: 22px; display: none; align-items: flex-end; gap: 2px; padding: 0 2px;
   background: #2c130b; border-radius: 3px;

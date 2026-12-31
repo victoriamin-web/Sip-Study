@@ -12,7 +12,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import {
-  DRINKS, TOPPINGS, MUSIC, STARTER, DEFAULT_PREFS,
+  DRINKS, MUSIC, STARTER, DEFAULT_PREFS,
   MIN_DURATION, MAX_DURATION, DURATION_STEP, coinsFor, coinsForAbandon, byId,
 } from './public/catalog.js';
 
@@ -177,15 +177,10 @@ function sanitizePrefs(u, input, base = u.prefs) {
   for (const k of PREF_KEYS) p[k] = base?.[k] ?? DEFAULT_PREFS[k];
   const o = u.owned;
   if (!o.drinks.includes(p.drinkId)) p.drinkId = DEFAULT_PREFS.drinkId;
-  if (!Array.isArray(p.toppings)) p.toppings = [];
-  p.toppings = p.toppings.filter(t => o.toppings.includes(t));
   if (!byId(MUSIC, p.music)) p.music = DEFAULT_PREFS.music;
   if (!Number.isInteger(p.durationMin) || p.durationMin < MIN_DURATION || p.durationMin > MAX_DURATION ||
       p.durationMin % DURATION_STEP) p.durationMin = DEFAULT_PREFS.durationMin;
   if (isStr(input.drinkId) && o.drinks.includes(input.drinkId)) p.drinkId = input.drinkId;
-  if (Array.isArray(input.toppings)) {
-    p.toppings = [...new Set(input.toppings.filter(t => isStr(t) && o.toppings.includes(t)))];
-  }
   if (isStr(input.music) && byId(MUSIC, input.music)) p.music = input.music;
   if (typeof input.volume === 'number' && isFinite(input.volume)) p.volume = Math.min(1, Math.max(0, input.volume));
   if (typeof input.sfx === 'boolean') p.sfx = input.sfx;
@@ -282,7 +277,7 @@ const api = {
   async 'PUT /api/prefs'(req, res, body, u) {
     const next = sanitizePrefs(u, body);
     if (u.active) { // the drink being sipped cannot be swapped mid-session
-      next.drinkId = u.prefs.drinkId; next.toppings = u.prefs.toppings;
+      next.drinkId = u.prefs.drinkId;
       next.durationMin = u.prefs.durationMin;
     }
     u.prefs = next; persist();
@@ -290,16 +285,12 @@ const api = {
   },
 
   async 'POST /api/buy'(req, res, body, u) {
-    const kinds = { drink: ['drinks', DRINKS], topping: ['toppings', TOPPINGS] };
-    const k = kinds[body.kind];
-    if (!k) return fail(res, 400, 'Unknown item type');
-    const [bucket, list] = k;
-    const item = byId(list, body.id);
-    if (!item) return fail(res, 404, 'No such item');
-    if (u.owned[bucket].includes(item.id)) return fail(res, 409, 'Already unlocked');
+    const item = byId(DRINKS, body.id);
+    if (!item) return fail(res, 404, 'No such drink');
+    if (u.owned.drinks.includes(item.id)) return fail(res, 409, 'Already unlocked');
     if (u.coins < item.price) return fail(res, 402, `You need ${item.price - u.coins} more coins`);
     u.coins -= item.price;
-    u.owned[bucket].push(item.id);
+    u.owned.drinks.push(item.id);
     persist();
     send(res, 200, publicState(u));
   },
@@ -309,7 +300,7 @@ const api = {
     const prefs = sanitizePrefs(u, body);
     u.prefs = prefs;
     u.active = {
-      drinkId: prefs.drinkId, toppings: prefs.toppings, durationMin: prefs.durationMin,
+      drinkId: prefs.drinkId, durationMin: prefs.durationMin,
       startedAt: Date.now(), pausedAt: null, pausedTotalMs: 0,
     };
     persist();
@@ -362,10 +353,10 @@ const api = {
 for (const u of Object.values(db.users)) {
   u.owned = {
     drinks: [...new Set([...STARTER.drinks, ...(u.owned?.drinks || []).filter(id => byId(DRINKS, id))])],
-    toppings: [...new Set([...STARTER.toppings, ...(u.owned?.toppings || []).filter(id => byId(TOPPINGS, id))])],
   };
   u.prefs = sanitizePrefs(u, u.prefs || {}, structuredClone(DEFAULT_PREFS));
   if (u.active && !byId(DRINKS, u.active.drinkId)) u.active = null;
+  if (u.active) delete u.active.toppings; // toppings were retired
 }
 
 const server = http.createServer(async (req, res) => {

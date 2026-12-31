@@ -1,4 +1,4 @@
-import { DRINKS, TOPPINGS, MUSIC, MIN_DURATION, MAX_DURATION, DURATION_STEP, coinsFor, coinsForAbandon, byId } from './catalog.js';
+import { DRINKS, MUSIC, MIN_DURATION, MAX_DURATION, DURATION_STEP, coinsFor, coinsForAbandon, byId } from './catalog.js';
 import { SoundEngine } from './audio.js';
 import { Bar } from './bar.js';
 import { fitStage } from './fit.js';
@@ -11,7 +11,6 @@ fitStage(stage);
 const DRINK_ROWS = [[182, 240], [242, 302], [303, 363], [364, 425], [426, 486], [487, 546]];
 const HOUR_Y = [217, 270, 324, 380, 434];
 const BGM_Y = [643.5, 685, 726, 768, 810];
-const TILE_X = [390, 484, 578, 672, 766], TILE_Y = [646, 742];
 
 const S = { me: null, receivedAt: 0, completing: false };
 const sound = new SoundEngine();
@@ -38,7 +37,7 @@ function apply(state) {
 
 const prefs = () => S.me.prefs;
 const active = () => S.me?.active;
-const owns = (bucket, id) => S.me.owned[bucket].includes(id);
+const owns = id => S.me.owned.drinks.includes(id);
 
 function elapsedMs() {
   const a = active();
@@ -71,17 +70,6 @@ function build() {
     b.innerHTML = `<span class="sr-only">${d.name}</span>`;
     b.addEventListener('click', () => chooseDrink(d));
     list.append(b);
-  });
-
-  const tops = $('toppings');
-  TOPPINGS.forEach((t, i) => {
-    const b = document.createElement('button');
-    b.className = 'tile'; b.type = 'button'; b.dataset.id = t.id;
-    b.style.left = TILE_X[i % 5] + 'px'; b.style.top = TILE_Y[Math.floor(i / 5)] + 'px';
-    b.title = t.name;
-    b.innerHTML = `<img class="ico" src="/img/top-${t.id}.png" alt=""><span class="sr-only">${t.name}</span>`;
-    b.addEventListener('click', () => toggleTopping(t));
-    tops.append(b);
   });
 
   const bgm = $('bgm');
@@ -133,13 +121,12 @@ function render() {
   if (!S.me) return;
   const p = prefs(), a = active();
   const drinkId = a ? a.drinkId : p.drinkId;
-  const toppings = a ? a.toppings : p.toppings;
   const duration = a ? a.durationMin : p.durationMin;
 
   // drinks
   DRINKS.forEach((d, i) => {
     const b = document.querySelector(`.drink[data-id="${d.id}"]`);
-    const on = d.id === drinkId, locked = !owns('drinks', d.id);
+    const on = d.id === drinkId, locked = !owns(d.id);
     b.classList.toggle('on', on);
     b.classList.toggle('locked', locked);
     b.setAttribute('aria-current', on ? 'true' : 'false');
@@ -161,22 +148,9 @@ function render() {
     poem.replaceChildren(...drink.poem.flatMap((line, i) => i ? [document.createElement('br'), line] : [line]));
   }
 
-  // toppings
-  for (const t of TOPPINGS) {
-    const b = document.querySelector(`.tile[data-id="${t.id}"]`);
-    const locked = !owns('toppings', t.id);
-    b.classList.toggle('locked', locked);
-    b.classList.toggle('on', toppings.includes(t.id));
-    b.setAttribute('aria-pressed', String(toppings.includes(t.id)));
-    let price = b.querySelector('.price');
-    if (locked && !price) b.insertAdjacentHTML('beforeend', `<span class="price">${LOCK}${fmtInt(t.price)}</span>`);
-    if (!locked && price) price.remove();
-    b.title = locked ? `${t.name}: unlock for ${t.price} coins` : t.name;
-  }
-
   // music
   const mi = MUSIC.findIndex(m => m.id === p.music);
-  $('radioOn').style.top = (BGM_Y[mi] - 14.5) + 'px';
+  $('radioOn').style.top = (BGM_Y[mi] - 21.5) + 'px';
   for (const b of document.querySelectorAll('.track')) b.setAttribute('aria-checked', String(b.dataset.id === p.music));
   const playing = sound.playing && sound.trackId === p.music;
   $('eq').classList.toggle('show', playing);
@@ -200,7 +174,7 @@ function render() {
   $('pauseBtn').classList.toggle('resume', paused);
 
   $('coins').textContent = fmtInt(S.me.coins);
-  bar.set({ drinkId, toppings });
+  bar.set({ drinkId });
   tick();
   stage.setAttribute('aria-busy', 'false');
 }
@@ -245,7 +219,7 @@ function ask({ title, text, ok = 'OK', cancel = null }) {
 }
 
 // ----------------------------------------------------------- actions --
-async function buy(kind, item) {
+async function buy(item) {
   if (S.me.coins < item.price) {
     sfx('error');
     return ask({ title: item.name, text: `Unlocks for ${fmtInt(item.price)} coins. You need ${fmtInt(item.price - S.me.coins)} more: keep studying!` });
@@ -253,7 +227,7 @@ async function buy(kind, item) {
   const yes = await ask({ title: `Unlock ${item.name}?`, text: `This costs ${fmtInt(item.price)} of your ${fmtInt(S.me.coins)} coins.`, ok: 'Unlock', cancel: 'Not now' });
   if (!yes) return false;
   try {
-    apply(await api('POST', '/api/buy', { kind, id: item.id }));
+    apply(await api('POST', '/api/buy', { id: item.id }));
     sfx('unlock');
     return true;
   } catch (e) { toast(e.message); return false; }
@@ -263,17 +237,8 @@ const busy = () => { toast('Your drink is on the go. End it to make changes.'); 
 
 async function chooseDrink(d) {
   if (active()) return active().drinkId === d.id ? null : busy();
-  if (!owns('drinks', d.id) && !(await buy('drink', d))) return;
+  if (!owns(d.id) && !(await buy(d))) return;
   if (prefs().drinkId !== d.id) { sfx('pop'); savePrefs({ drinkId: d.id }); }
-}
-
-async function toggleTopping(t) {
-  if (active()) return busy();
-  if (!owns('toppings', t.id) && !(await buy('topping', t))) return;
-  const cur = prefs().toppings;
-  const on = cur.includes(t.id);
-  sfx(on ? 'unpop' : 'pop');
-  savePrefs({ toppings: on ? cur.filter(x => x !== t.id) : [...cur, t.id] });
 }
 
 function chooseDuration(m) {

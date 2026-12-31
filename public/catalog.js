@@ -35,20 +35,6 @@ export const DRINKS = [
   ] },
 ];
 
-// Order matches the grid on the page (5 on top, 4 below).
-// layer: 'rim' hangs on the rim, 'float' rides the surface, 'air' sparkles around the glass.
-export const TOPPINGS = [
-  { id: 'cherry',    name: 'Cherry',             price: 0,   layer: 'rim' },
-  { id: 'chocolate', name: 'Chocolate shavings', price: 80,  layer: 'float' },
-  { id: 'icecream',  name: 'Vanilla ice cream',  price: 260, layer: 'float' },
-  { id: 'berries',   name: 'Berries',            price: 120, layer: 'rim' },
-  { id: 'orange',    name: 'Orange slice',       price: 40,  layer: 'rim' },
-  { id: 'mint',      name: 'Mint leaves',        price: 60,  layer: 'float' },
-  { id: 'flower',    name: 'Blossom',            price: 200, layer: 'float' },
-  { id: 'cinnamon',  name: 'Cinnamon sticks',    price: 160, layer: 'rim' },
-  { id: 'sparkles',  name: 'Sparkles',           price: 350, layer: 'air' },
-];
-
 export const MUSIC = [
   { id: 'library', name: 'Library Afternoon' },
   { id: 'rain',    name: 'Rain on the Window' },
@@ -74,12 +60,10 @@ export function coinsForAbandon(minutesSipped) {
 
 export const STARTER = {
   drinks: DRINKS.filter(d => d.price === 0).map(d => d.id),
-  toppings: TOPPINGS.filter(t => t.price === 0).map(t => t.id),
 };
 
 export const DEFAULT_PREFS = {
   drinkId: 'lemon',
-  toppings: [],
   music: 'rain',
   playing: false,
   volume: 0.6,

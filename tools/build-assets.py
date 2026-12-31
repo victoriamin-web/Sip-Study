@@ -144,7 +144,7 @@ for k, y1 in PAGE_TOP.items():
         src = np.roll(bg, d, axis=0)
         paste(page, src, 28, y1 + 5, 104, y1 + 67)   # icon
         paste(page, src, 90, y1 + 8, 300, y1 + 61)   # name, overlapping the icon so no seam is left
-save(page, OUT('main-bg.webp'))
+# (saved further down, once the Margharita's and Pinna Colada's icons are drawn)
 
 
 # ------------------------------------------------- moving parts of drinks --
@@ -463,6 +463,49 @@ for k, _, _ in DRINKS:
     a3 = np.maximum(alpha[..., None], 1e-3)
     col = np.clip((t - base * (1 - a3)) / a3, 0, 255)
     Image.fromarray(np.dstack([col, alpha * 255]).astype(np.uint8), 'RGBA').save(OUT(f'icon-{k}.png'), optimize=True)
+# Margharita, Pinna Colada: the mockup's list icons don't match the drinks (a
+# doubled rim and the wrong glass; no cherry), so theirs are the bar's own art,
+# made small. Both the plain row on the page and the selected one use it.
+def small_icon(k, height, stem_x, foot):
+    top = LEAF_Y
+    c = Image.new('RGBA', (GX1 - GX0, GY1 - top))
+    c.alpha_composite(Image.open(OUT(f'glass-{k}.png')), (0, GY0 - top))
+    for e in parts_manifest[k]:
+        c.alpha_composite(Image.open(OUT(e['src'][5:])), (e['x'] - GX0, e['y'] - top))
+    t = np.asarray(c).astype(np.float32)
+    yy, xx = np.mgrid[top:GY1, GX0:GX1] + 0.5
+    # only the glass: without the shine on the table around its foot
+    fx, fy, rx, ry = foot
+    on = (yy < 455) | (((xx - fx) / rx) ** 2 + ((yy - fy) / ry) ** 2 <= 1) | (np.abs(xx - fx) < 12 + np.clip(yy - 462, 0, 30)) & (yy < fy)
+    # lift the outline a little: it has to survive being made this small
+    lum = t[..., :3].min(axis=2)
+    al = np.where(t[..., 3] > 150, t[..., 3], 0) * on
+    ys, xs = np.where(al > 0)
+    y0, y1 = ys.min(), ys.max() + 1
+    z = height / (y1 - y0)
+    w, h = round((GX1 - GX0) * z), height
+    box = (0, y0, GX1 - GX0, y1)
+    wt = al * (1 + 1.4 * (lum > 150))  # bright pixels count for more
+    f = lambda m: np.asarray(Image.fromarray(m.astype(np.float32)).resize((w, h), Image.BOX, box=box))
+    ws = np.maximum(f(wt), 1e-3)
+    col = np.dstack([f(t[..., i] * wt) / ws for i in range(3)])
+    a = np.clip(f(al) * 1.35, 0, 255)
+    soft = blur(col, 0.8)
+    col = np.clip(col + (col - soft) * 0.7, 0, 255)
+    ic = Image.new('RGBA', (IX1 - IX0, 68))
+    ic.paste(Image.fromarray(np.dstack([col, a]).astype(np.uint8), 'RGBA'), (round(51 - (stem_x - GX0) * z), 62 - h))
+    ic.save(OUT(f'icon-{k}.png'), optimize=True)
+    y = PAGE_TOP[k]
+    erase(page, 28, y + 5, 108, y + 65, 40)
+    i = np.asarray(ic).astype(np.float32)
+    ia = i[..., 3:] / 255
+    page[y + 1:y + 69, IX0:IX1] = page[y + 1:y + 69, IX0:IX1] * (1 - ia) + i[..., :3] * ia
+
+
+small_icon('margarita', 52, 848, (848, 498, 70, 18))
+small_icon('pinacolada', 57, 847, (847, 498, 64, 18))
+save(page, OUT('main-bg.webp'))
+
 # selected timer box (live label goes on top)
 tb = shots['lemon'][288:362, 1398:1610].copy()
 erase(tb, 60, 14, 160, 58, 21)

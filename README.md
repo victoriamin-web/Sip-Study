@@ -65,6 +65,7 @@ public/fonts/           EB Garamond (SIL Open Font License)
 design/                 the design mockups
 tools/build-assets.py   rebuilds public/img/ from design/ (needs Python, Pillow, numpy)
 tools/new-drinks.py     draws the drinks that have no mockup (run after build-assets.py)
+tools/icons.py          makes the list icons from the drinks' own art (used by both)
 ```
 
 ## Changing the art

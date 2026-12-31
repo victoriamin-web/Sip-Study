@@ -12,6 +12,7 @@ Run from the repo root, after build-assets.py:  python3 tools/new-drinks.py
 import json, os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
+from icons import small_icon
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IMG = lambda *p: os.path.join(ROOT, 'public', 'img', *p)
@@ -415,7 +416,8 @@ martini(); old_fashioned(); espresso(); kir()
 pj = json.load(open(IMG('parts.json'))); pj.update(parts)
 json.dump(pj, open(IMG('parts.json'), 'w'), indent=1)
 for k in parts:
-    if k == 'martini': continue              # its list icon comes from the mockup
+    if k == 'martini':
+        small_icon(IMG, k, parts[k], 57, 856, (856, 498, 66, 20), 1.9, how=Image.BICUBIC); continue
     c = Image.new('RGBA', (W, H)); c.alpha_composite(Image.open(IMG(f'glass-{k}.png')))
     if k == 'espresso':                      # foam cap
         F = Layer(); F.over((184, 116, 64), body(855, interp([(240, 88), (268, 83), (280, 75)]), 253, 264, 13)[0] * 1.); F.over((238, 200, 146), in_ell(855, 253, 88, 13) * 1.); c.alpha_composite(F.image())

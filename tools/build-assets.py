@@ -15,6 +15,7 @@ import json
 import os
 import numpy as np
 from PIL import Image, ImageFilter
+from icons import small_icon
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 D = lambda *p: os.path.join(ROOT, 'design', *p)
@@ -133,7 +134,7 @@ panel[:, LEFT0 - SHIFT:LEFT1 - SHIFT] += np.maximum(lines[:, :n] - ink[PY0:PY1, 
 panel[:, LEFT1 - SHIFT:BARS0] += lines[:, n:]
 panel[:, BARS0:BARS1] += ink[PY0:PY1, BARS0:BARS1]
 # drink list: the page puts Red Wine second, next to the other free drink. Each
-# row's icon and name move from their mockup row (ROW_TOP) to their row on the
+# row's name moves from their mockup row (ROW_TOP) to their row on the
 # page (PAGE_TOP); the lines between the rows stay where they are.
 ROW_TOP = {'lemon': 176, 'peach': 237, 'martini': 298, 'margarita': 359, 'pinacolada': 421, 'wine': 481}
 PAGE_TOP = {'lemon': 176, 'wine': 237, 'peach': 298, 'martini': 360, 'margarita': 421, 'pinacolada': 482}
@@ -142,8 +143,7 @@ for k, y1 in PAGE_TOP.items():
     d = y1 - ROW_TOP[k]
     if d:
         src = np.roll(bg, d, axis=0)
-        paste(page, src, 28, y1 + 5, 104, y1 + 67)   # icon
-        paste(page, src, 90, y1 + 8, 300, y1 + 61)   # name, overlapping the icon so no seam is left
+        paste(page, src, 90, y1 + 8, 300, y1 + 61)   # name
 # (saved further down, once the icons made from the drinks are drawn)
 
 
@@ -444,70 +444,19 @@ with open(OUT('parts.json'), 'w') as fh:
 hl = shots['lemon'][176:246, 26:302].copy()
 erase(hl, 13, 10, 262, 60, 20, side='right')
 save(hl, OUT('sel-drink.webp'))
-# the drink icons on their own, drawn over the highlight: with lighten alone
-# the dark parts of a glass (the wine, the bottom of the tea) would vanish
-IX0, IX1 = 30, 110
-for k, _, _ in DRINKS:
-    y0 = ROW_TOP[k] + 1
-    t = bg[y0:y0 + 68, IX0:IX1].copy()
-    ring = np.concatenate([t[:, :3].reshape(-1, 3), t[:, -3:].reshape(-1, 3), t[:2].reshape(-1, 3), t[-2:].reshape(-1, 3)])
-    base = np.median(ring, axis=0)
-    d = np.abs(t - base).max(axis=2)
-    alpha = np.clip((d - 10) / 30, 0, 1)
-    alpha[:5] = 0  # the foot of the glass in the row above
-    if k == 'wine':  # the darkest wine is close to the panel's brown: keep the bowl solid
-        for y in range(20, 44):
-            xs = np.where(alpha[y] > .8)[0]
-            if len(xs):
-                alpha[y, xs[0]:xs[-1] + 1] = 1
-    a3 = np.maximum(alpha[..., None], 1e-3)
-    col = np.clip((t - base * (1 - a3)) / a3, 0, 255)
-    Image.fromarray(np.dstack([col, alpha * 255]).astype(np.uint8), 'RGBA').save(OUT(f'icon-{k}.png'), optimize=True)
-# Peach Iced Tea, Margharita, Pinna Colada: the mockup's list icons don't match
-# the drinks (no mint or peach; a doubled rim and the wrong glass; no cherry), so theirs are the bar's own art,
-# made small. Both the plain row on the page and the selected one use it.
-def small_icon(k, height, stem_x, foot):
-    top = LEAF_Y
-    c = Image.new('RGBA', (GX1 - GX0, GY1 - top))
-    c.alpha_composite(Image.open(OUT(f'glass-{k}.png')), (0, GY0 - top))
-    order = ['ice', 'peach', 'mint', 'garnish']  # as the bar draws them
-    for e in sorted(parts_manifest[k], key=lambda e: order.index(e['kind'])):
-        c.alpha_composite(Image.open(OUT(e['src'][5:])), (e['x'] - GX0, e['y'] - top))
-    t = np.asarray(c).astype(np.float32)
-    yy, xx = np.mgrid[top:GY1, GX0:GX1] + 0.5
-    # only the glass: without the shine on the table around its foot
-    fx, fy, rx, ry = foot
-    on = (yy < 455) | (((xx - fx) / rx) ** 2 + ((yy - fy) / max(ry, 1)) ** 2 <= 1) | (np.abs(xx - fx) < 12 + np.clip(yy - 462, 0, 30)) & (yy < fy)
-    if k == 'peach':  # a straight glass, no foot
-        on = (yy < 455) | (np.abs(xx - fx) < rx) & (yy < fy)
-    # lift the outline a little: it has to survive being made this small
-    lum = t[..., :3].min(axis=2)
-    al = np.where(t[..., 3] > 150, t[..., 3], 0) * on
-    ys, xs = np.where(al > 0)
-    y0, y1 = ys.min(), ys.max() + 1
-    z = height / (y1 - y0)
-    w, h = round((GX1 - GX0) * z), height
-    box = (0, y0, GX1 - GX0, y1)
-    wt = al * (1 + 1.4 * (lum > 150))  # bright pixels count for more
-    f = lambda m: np.asarray(Image.fromarray(m.astype(np.float32)).resize((w, h), Image.BOX, box=box))
-    ws = np.maximum(f(wt), 1e-3)
-    col = np.dstack([f(t[..., i] * wt) / ws for i in range(3)])
-    a = np.clip(f(al) * 1.35, 0, 255)
-    soft = blur(col, 0.8)
-    col = np.clip(col + (col - soft) * 0.7, 0, 255)
-    ic = Image.new('RGBA', (IX1 - IX0, 68))
-    ic.paste(Image.fromarray(np.dstack([col, a]).astype(np.uint8), 'RGBA'), (round(51 - (stem_x - GX0) * z), 62 - h))
-    ic.save(OUT(f'icon-{k}.png'), optimize=True)
+# the drink icons, made from the bar's own art so they match the drinks. The plain
+# row on the page and the selected one (drawn over the highlight) use the same one.
+# The Sunset Martini's is made by new-drinks.py and placed by the page.
+ICONS = {'lemon': (54, 855, (855, 499, 61, 0)), 'wine': (53, 855, (855, 499, 64, 18), 1.7, (276, 364)),
+         'peach': (54, 855, (855, 499, 61, 0)), 'martini': None,
+         'margarita': (52, 848, (848, 498, 70, 18)), 'pinacolada': (57, 847, (847, 498, 64, 18))}
+for k, spec in ICONS.items():
     y = PAGE_TOP[k]
     erase(page, 28, y + 5, 108, y + 65, 40)
-    i = np.asarray(ic).astype(np.float32)
-    ia = i[..., 3:] / 255
-    page[y + 1:y + 69, IX0:IX1] = page[y + 1:y + 69, IX0:IX1] * (1 - ia) + i[..., :3] * ia
-
-
-small_icon('peach', 54, 855, (855, 499, 61, 0))
-small_icon('margarita', 52, 848, (848, 498, 70, 18))
-small_icon('pinacolada', 57, 847, (847, 498, 64, 18))
+    if spec:
+        i = small_icon(OUT, k, parts_manifest.get(k, []), *spec)
+        ia = i[..., 3:] / 255
+        page[y + 1:y + 69, 30:110] = page[y + 1:y + 69, 30:110] * (1 - ia) + i[..., :3] * ia
 save(page, OUT('main-bg.webp'))
 
 # selected timer box (live label goes on top)

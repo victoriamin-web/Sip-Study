@@ -79,6 +79,8 @@ function build() {
       const c = Math.round((top + bottom) / 2);
       $('selDrink').insertAdjacentHTML('beforebegin', `<img class="row-icon" src="/img/icon-${d.id}.png" alt="" style="top:${c - 34}px"><span class="row-name${d.name.length > 14 ? ' long' : ''}" aria-hidden="true" style="top:${c - 20}px">${d.name}</span><i class="row-line" style="top:${bottom}px"></i>`);
     }
+    if (d.id === 'martini') // redrawn for the bar: only its name is part of the page art
+      $('selDrink').insertAdjacentHTML('beforebegin', `<img class="row-icon" src="/img/icon-martini.png" alt="" style="top:361px">`);
     list.append(b);
   });
 

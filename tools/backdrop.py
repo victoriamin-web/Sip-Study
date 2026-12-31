@@ -114,8 +114,8 @@ def bottles(page):
     gy, gx = np.mgrid[0:h * Q, 0:X1 * Q]; px, py = (gx + .5) / Q, (gy + .5) / Q + Y0
     small = lambda a: a.reshape(h, Q, X1, Q, -1).mean(axis=(1, 3))
     row = [dict(base=(61, 906), angle=0, L=232, R=38, glass=GREEN, bend=.036, seed=11, name='Rosso', roll=-.36, sloping=True),
-           dict(base=(255, 904), angle=0, L=226, R=38, glass=AMBER, bend=.036, seed=23, name='Merlot', roll=.33, sloping=True, dark=True),
-           dict(base=(155, 911), angle=0, L=238, R=39, glass=WINE, bend=.036, seed=37, name='Pinot', roll=-.06, sloping=True)]
+           dict(base=(255, 904), angle=0, L=226, R=38, glass=AMBER, bend=.036, seed=23, name='Merlot', roll=-.22, sloping=True, dark=True),
+           dict(base=(155, 911), angle=0, L=238, R=39, glass=WINE, bend=.036, seed=37, name='Pinot', roll=.20, sloping=True)]
     # shadows on the shelf (towards the left, away from the light) and faint reflections in its polish
     for b in row:
         x, y = b['base']; dark = np.exp(-(((xx - x + 9) / 52) ** 2 + ((yy - y - 1) / 6) ** 2) ** 1.4) * .74

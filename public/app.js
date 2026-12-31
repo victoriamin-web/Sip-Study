@@ -2,6 +2,7 @@ import { DRINKS, MUSIC, MIN_DURATION, MAX_DURATION, DURATION_STEP, coinsFor, coi
 import { SoundEngine } from './audio.js';
 import { Bar } from './bar.js';
 import { fitStage } from './fit.js';
+import { startCandle } from './candle.js';
 
 const $ = id => document.getElementById(id);
 const stage = $('stage');
@@ -15,6 +16,7 @@ const BGM_Y = [643.5, 685, 726, 768, 810];
 const S = { me: null, receivedAt: 0, completing: false };
 const sound = new SoundEngine();
 const bar = new Bar($('bar'));
+startCandle($('candle'), $('candleGlow')).catch(e => console.error(e)); // burns whatever the drink is doing
 const fmtInt = n => n.toLocaleString('en-US');
 const LOCK = '<svg viewBox="0 0 11 13" aria-hidden="true"><rect x="1" y="5.5" width="9" height="6.5" rx="1"/><path d="M3 5.5V4a2.5 2.5 0 0 1 5 0v1.5"/></svg>';
 

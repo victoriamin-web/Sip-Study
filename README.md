@@ -55,6 +55,7 @@ npm run dev
 server.mjs              HTTP server, auth, API, persistence
 public/catalog.js       drinks (names, prices, descriptions), music, coin rate (shared by browser and server)
 public/bar.js           draws the drink: glass art, draining liquid, garnish, reflection
+public/candle.js        the candle's flame and flickering light
 public/audio.js         procedural music and sound effects
 public/app.js           main page logic
 public/login.*          log-in / sign-up page
@@ -66,6 +67,7 @@ design/                 the design mockups
 tools/build-assets.py   rebuilds public/img/ from design/ (needs Python, Pillow, numpy)
 tools/new-drinks.py     draws the drinks that have no mockup (run after build-assets.py)
 tools/icons.py          makes the list icons from the drinks' own art (used by both)
+tools/backdrop.py       the wine bottles on the shelf, and the candle's light (used by build-assets.py)
 tools/login-bar.py      paints the blurry bar behind the log-in page
 public/login-lights.js  the specks of light drifting over it
 ```

@@ -17,6 +17,7 @@ import os
 import numpy as np
 from PIL import Image, ImageFilter
 from icons import small_icon
+from backdrop import bottles, candle
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 D = lambda *p: os.path.join(ROOT, 'design', *p)
@@ -472,6 +473,8 @@ for k, spec in ICONS.items():
         i = small_icon(OUT, k, parts_manifest.get(k, []), *spec)
         ia = i[..., 3:] / 255
         page[y + 1:y + 69, 30:110] = page[y + 1:y + 69, 30:110] * (1 - ia) + i[..., :3] * ia
+bottles(page)                          # wine bottles in place of the books on the shelf
+candle(page, OUT)                      # the candle's flame and light, to be moved by the page
 save(page, OUT('main-bg.webp'))
 
 # selected timer box (live label goes on top)

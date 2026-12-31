@@ -22,11 +22,10 @@ export const GLASSES = {
     keep: [], // the peach wedge is drawn over the drink, the mint sinks (parts.json)
     surface: '#f8a860', deep: '#b95420',
   },
-  martini: {
-    cx: 876, flat: false, full: 237, base: 515, fizz: 0,
-    profile: [[220, 108], [358, 3]],
-    keep: [], surface: '#ffbd7a', deep: '#e0662a', // the art's cherry is drawn over the drink (parts.json)
-    noWall: { L: [220, 249] }, // the cherry hides the left wall here; use the reading below it
+  martini: { // drawn by tools/new-drinks.py
+    cx: 855, flat: false, full: 241, base: 515, fizz: 0, exact: true, ry: 0.15,
+    profile: [[214, 106.5], [222, 103.5], [300, 37.5], [326, 15.5], [338, 6.5], [342, 2]],
+    keep: [], surface: '#ffd07a', deep: '#f58a2c', // the cherry is drawn over the drink (parts.json)
   },
   margarita: {
     cx: 845, flat: false, full: 240, base: 515, fizz: 0.3,

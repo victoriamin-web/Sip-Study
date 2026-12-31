@@ -160,12 +160,10 @@ WEDGE = [(874, 215), (886, 199), (896, 189), (910, 183), (930, 183), (948, 188),
          (917, 230), (912, 240), (904, 246), (894, 250), (886, 249), (880, 240), (875, 228)]
 MINT = [(828, 194), (846, 201), (855, 212), (857, 222), (869, 217), (898, 216), (898, 222), (889, 237),
         (881, 247), (870, 250), (854, 251), (826, 248), (810, 236), (809, 229), (825, 226), (826, 210)]
-# Sunset Martini / Pinna Colada: the fruit on the rim, traced from the art
-MART_CHERRY = [(733, 200), (742, 190), (756, 184), (778, 182), (793, 186), (801, 196), (802, 210), (797, 220),
-               (788, 228), (778, 236), (768, 245), (756, 248), (744, 244), (736, 234), (731, 218)]
+# Pinna Colada: the fruit on the rim, traced from the art
 PINA_CHERRY = [(836, 200), (845, 194), (858, 193), (868, 197), (874, 206), (875, 218), (873, 224), (871, 226),
                (867, 230), (860, 233), (851, 233), (845, 230), (840, 226), (837, 224), (834, 218), (832, 210)]
-PINEAPPLE = [(853, 170), (880, 168), (905, 170), (925, 178), (942, 190), (952, 203), (957, 215), (956, 224),
+PINEAPPLE = [(853, 170), (858, 162), (850, 140), (862, 118), (905, 112), (930, 124), (962, 150), (966, 170), (956, 190), (952, 203), (957, 215), (956, 224),
              (945, 236), (930, 250), (915, 262), (902, 262), (900, 224), (874, 222), (866, 212), (860, 195)]
 PARTS = {
     # region: the top of the drink where the ice floats; it moves as one piece.
@@ -180,7 +178,6 @@ PARTS = {
               ]},
     # white: crushed ice on top, picked out by colour
     # garnish only: the rim fruit is saved on its own and drawn over the drink
-    'martini': {'mode': 'garnish', 'garnish': [('poly', MART_CHERRY)]},
     # (224, 227): the glass's front rim line crosses the cherry there; those rows
     # are filled in from the cherry above and below, as the rest of the line drains away
     'pinacolada': {'mode': 'garnish', 'garnish': [('poly', PINA_CHERRY, (224, 227)), ('poly', PINEAPPLE)]},
@@ -411,8 +408,11 @@ def split_parts(k, rgb, alpha):
 # glass sprites: everything that differs from the clean background
 clean_s = blur(bg, 1.2)
 GX0, GY0, GX1, GY1 = 700, 140, 1040, 530
+LEAF_Y = 100  # the pineapple's leaves reach above the glass sprites; their part starts here
 BASE_Y = {'lemon': 498, 'peach': 498}  # bottom of the glass; stemmed glasses: 515
 for k, _, _ in DRINKS:
+    if k == 'martini':
+        continue  # the mockup's is too plain next to the others: drawn by new-drinks.py
     a = shots[k]
     d = np.abs(blur(a, 1.2) - clean_s).max(axis=2)
     alpha = np.clip((d - 16) / 30, 0, 1)
@@ -421,12 +421,20 @@ for k, _, _ in DRINKS:
     by = BASE_Y.get(k, 515)
     ramp = np.clip((by + 3 - np.arange(H)) / 4, 0, 1)[:, None]
     alpha *= ramp
+    whole = alpha.copy()
     alpha[:150] = 0
     region = (slice(GY0, GY1), slice(GX0, GX1))
     rgb = a[region].copy()
     al = alpha[region].copy()
     if k in PARTS:  # lift the ice / peaches / mint out so they can move on their own
         rgb = split_parts(k, rgb, al)
+    if k == 'pinacolada':  # the pineapple again, with the full length of its leaves
+        yy, xx = np.mgrid[LEAF_Y:GY1, GX0:GX1]
+        fruit = feather(poly_mask(PINEAPPLE, xx + 0.5, yy + 0.5), 0.6)
+        e = save_part(k, 'garnish', 1, a[LEAF_Y:GY1, GX0:GX1], fruit * whole[LEAF_Y:GY1, GX0:GX1])
+        e['y'] += LEAF_Y - GY0
+        parts_manifest[k][1] = e
+        al[:172 - GY0, 846 - GX0:] = 0  # only leaves here: they are all in the part now
     rgba = np.dstack([rgb, al * 255])
     Image.fromarray(np.clip(rgba, 0, 255).astype(np.uint8), 'RGBA').save(OUT(f'glass-{k}.png'), optimize=True)
 with open(OUT('parts.json'), 'w') as fh:

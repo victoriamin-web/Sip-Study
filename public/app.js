@@ -315,7 +315,7 @@ async function complete() {
     sfx('done');
     setTimeout(() => sfx('coin'), 500);
     await new Promise(res => setTimeout(res, 2000)); // a moment to see the empty glass
-    await ask({ title: 'Cheers!', text: `You finished your ${name}. +${fmtInt(r.reward.coins)} coins for ${r.reward.minutes / 60} h of study.`, ok: 'Pour another' });
+    await ask({ title: 'Cheers!', text: 'Ready for another?', ok: 'Pour another' });
     bar.set({ level: 1 });
   } catch (e) {
     if (e.status === 425) setTimeout(() => { S.completing = false; tick(); }, Math.min(5000, (e.data?.remainingMs || 1000) / S.me.timeScale + 300));

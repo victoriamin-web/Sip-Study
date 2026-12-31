@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Draw the drinks that have no mockup: Espresso Martini, Old Fashioned, Kir Royale.
+"""Draw the drinks that have no mockup: Espresso Martini, Old Fashioned, Kir Royale;
+and the Sunset Martini, whose mockup is much plainer than the rest.
 
 They follow the look of the mockup glasses: 2 px stepped cream outlines with a
 warm glow, painterly liquid, and the wine glass's own stem and foot. Writes the
@@ -113,9 +114,11 @@ def part(k, kind, L, **extra):
 
 # ------------------------------------------------------------ Old Fashioned --
 def cube(size, rnd, wet):
-    """One clear block of ice, ray-marched: a rounded box seen from just above."""
+    """One clear block of ice, ray-marched: a rounded box seen from just above.
+    It is mostly see-through: bright edges, the far edges showing through, a
+    little haze in the core and a few glints; the drink does the rest."""
     n = int(size * 1.75) // 2 * 2 + 8
-    g = (np.arange(n // 1) - n / 2 + .5)
+    g = (np.arange(n) - n / 2 + .5)
     X, Y = np.meshgrid(g, g); X, Y = np.floor(X / 2) * 2 + 1, np.floor(Y / 2) * 2 + 1
     ya, pi = np.radians(33), np.radians(-24)
     cyw, syw, cp, sp = np.cos(ya), np.sin(ya), np.cos(pi), np.sin(pi)
@@ -126,35 +129,52 @@ def cube(size, rnd, wet):
     def sdf(p):
         q = [np.abs(p[i]) - b[i] + r for i in range(3)]
         return np.sqrt(sum(np.maximum(k, 0) ** 2 for k in q)) + np.minimum(np.maximum.reduce(q), 0) - r
-    z = np.full(X.shape, -size * 1.6)
-    for _ in range(60): z = z + sdf(tolocal(X, Y, z)) * .95
-    hit = np.abs(sdf(tolocal(X, Y, z))) < .8
-    p = tolocal(X, Y, z); e = .6
-    N = [sdf([p[j] + e * (i == j) for j in range(3)]) - sdf([p[j] - e * (i == j) for j in range(3)]) for i in range(3)]
-    l = np.sqrt(sum(k * k for k in N)) + 1e-6; N = [k / l for k in N]
-    top, right, left = np.clip(-N[1], 0, 1), np.clip(np.abs(N[0]) * (N[0] * syw * -1 < 0) , 0, 1), np.clip(np.abs(N[2]), 0, 1)
-    # position on the face, for soft inner light and cloudy cracks
-    f = [np.clip(np.abs(p[i]) / b[i], 0, 1) for i in range(3)]
-    s = np.sort(np.stack(f), axis=0); edge = ss(.86, .98, s[1])      # near an edge: two coords are large
-    core = 1 - s[1]
-    r1 = np.random.default_rng(9); m = r1.random((n // 2 + 1, n // 2 + 1)); m = np.kron(m, np.ones((2, 2)))[:n, :n] - .5
+    def march(X, Y, way):  # way 1: the near side, -1: the far side
+        z = np.full(X.shape, -size * 1.6 * way)
+        for _ in range(60): z = z + sdf(tolocal(X, Y, z)) * .95 * way
+        p = tolocal(X, Y, z); e = .6
+        N = [sdf([p[j] + e * (i == j) for j in range(3)]) - sdf([p[j] - e * (i == j) for j in range(3)]) for i in range(3)]
+        l = np.sqrt(sum(k * k for k in N)) + 1e-6
+        s = np.sort(np.stack([np.clip(np.abs(p[i]) / b[i], 0, 1) for i in range(3)]), axis=0)
+        return np.abs(sdf(p)) < .8, p, [k / l for k in N], s[1]   # s[1] near 1: on an edge
+    hit, p, N, s1 = march(X, Y, 1)
+    # the far side, bent a little towards the middle as ice does
+    _, pb, _, s1b = march(X * 1.10, Y * 1.10 - size * .03, -1)
+    top, left = np.clip(-N[1], 0, 1), np.clip(np.abs(N[2]), 0, 1)
+    px_ = 2.4 / size
+    edge, far = ss(.90 - px_, .985, s1), ss(.92 - px_, .985, s1b)
+    shade = ss(.70, .88, s1) * (1 - edge)                          # dark refraction just inside each edge
+    core = np.clip(1 - s1, 0, 1)
     im = Image.fromarray((np.random.default_rng(12).random((max(n // 14, 3),) * 2) * 255).astype(np.uint8)).resize((n, n), Image.BICUBIC)
     cl = np.asarray(im).astype(float) / 255 - .5
-    v = .30 * left + .50 * right + .80 * top + .30 * core + .42 * cl + .10 * m
-    # glints: slanted planes of light inside the block
-    g1 = np.abs(((p[0] + p[1] * .7 + size * .08) / size) % .62 - .2) < .045
-    v = v + .20 * g1 * core * 2
-    v = np.clip(v, 0, 1)
-    if wet: col = ramp(v, [(0, (168, 66, 10)), (.3, (214, 104, 24)), (.55, (240, 152, 56)), (.8, (255, 204, 122)), (1, (255, 236, 186))], 9)
-    else:   col = ramp(v, [(0, (176, 98, 62)), (.3, (222, 150, 106)), (.55, (246, 200, 160)), (.8, (255, 234, 208)), (1, (255, 250, 240))], 9)
-    ln = np.array((255, 226, 168) if wet else (255, 248, 232))
-    col = col * (1 - (edge * (.62 if wet else .8))[..., None]) + ln * (edge * (.62 if wet else .8))[..., None]
-    a = hit * ((.80 if wet else .93))
+    r1 = np.random.default_rng(9)
+    q = [k / size for k in p]
+    crack = (np.abs((q[0] + q[1] * .7 + .10 + cl * .10) % .62 - .2) < .016) * core * 2   # thin planes inside
+    crack = np.clip(crack + (np.abs((q[2] - q[1] * .5 + cl * .16) % .7 - .33) < .013) * core * 1.6, 0, 1)
+    fizz = np.kron(r1.random((n // 2, n // 2)) > .986, np.ones((2, 2)))[:n, :n] * (core > .12)   # trapped air
+    side = 1 - top - left
+    out, al = np.zeros((n, n, 3)), np.zeros((n, n))
+    def over(col, a):
+        nonlocal out, al
+        a = np.clip(a, 0, 1) * hit; t = a + al * (1 - a)
+        out = (np.array(col, float) * a[..., None] + out * (al * (1 - a))[..., None]) / np.maximum(t, 1e-6)[..., None]; al = t
+    white, pale, dark = ((255, 214, 142), (255, 238, 196), (104, 30, 2)) if wet else ((255, 232, 208), (255, 250, 240), (58, 20, 8))
+    steps = lambda v: np.round(v * 9) / 9
+    over(white, steps(np.clip((.10 * left + .17 * side + .30 * top + .16 * cl) * (.85 if wet else 1), 0, 1)))
+    over(white, steps(.34 * np.exp(-((q[0] + .02) ** 2 + (q[1] - .05) ** 2 + q[2] ** 2 * .3) / .035) * core * (cl > -.18)))
+    over(dark, .34 * shade * (1 - .5 * top))
+    over(pale, far * (.34 if wet else .40) * (1 - edge))
+    over(pale, crack * .42)
+    over(pale, fizz * .55)
+    broken = np.clip(.80 + cl * 1.1, .35, 1)
+    over(pale, edge * broken * (.66 if wet else .86))
+    # glints: a window of light on the top face, a streak down the left one
+    over((255, 255, 250), (top > .8) * (np.abs(q[0] + .20) < .10) * (np.abs(q[2] + .16) < .16) * (.45 if wet else .80))
+    over((255, 255, 250), (left > .8) * (np.abs(q[0] + .36) < .035) * (q[1] > -.30) * (q[1] < .12) * (.40 if wet else .62))
     hi = np.kron(hit[::2, ::2], np.ones((2, 2), bool))[:n, :n]
-    er = hi & np.roll(hi, 2, 0) & np.roll(hi, -2, 0) & np.roll(hi, 2, 1) & np.roll(hi, -2, 1)
-    rim = hi & ~er
-    col[rim] = (255, 222, 160) if wet else (255, 246, 226); a = np.where(rim, .85 if wet else 1, a * hi)
-    return np.dstack([col, a * 255]).clip(0, 255).astype(np.uint8)
+    rim = hi & ~(np.roll(hi, 2, 0) & np.roll(hi, -2, 0) & np.roll(hi, 2, 1) & np.roll(hi, -2, 1))
+    over(pale, rim * broken * (.62 if wet else .92))
+    return np.dstack([out, al * hi * 255]).clip(0, 255).astype(np.uint8)
 
 def old_fashioned():
     k, cx = 'oldfashioned', 855
@@ -317,10 +337,76 @@ def kir():
     part(k, 'berry', R)
 
 
-old_fashioned(); espresso(); kir()
+# ---------------------------------------------------------- Sunset Martini --
+# Redrawn: the mockup's version is much plainer than the other drinks. Same
+# drink: a V glass, sunset orange, and a cherry on the left of the rim.
+def martini():
+    k, cx = 'martini', 855
+    prof = [(214, 110), (222, 107), (300, 41), (326, 19), (338, 10), (346, 6)]
+    hw = interp(prof); inner = lambda y: np.maximum(hw(y) - 3.5, 1)
+    rim, ry, full = 214, 18, 241
+    L = Layer(); stem(L, cx, 342, 1.02)
+    bowl, u = body(cx, hw, rim, 346, 0)
+    shade_glass(L, bowl | in_ell(cx, rim, 110, ry), np.clip(u, -1, 1))
+    liq, ul = body(cx, inner, full, 341, 0); d = np.clip((BY - full) / 104, 0, 1)
+    # a sunset: gold on top, through orange, to a deep red at the tip
+    stops = [(0, (255, 200, 84)), (.12, (255, 164, 42)), (.32, (255, 116, 16)), (.54, (238, 70, 14)), (.76, (196, 30, 20)), (1, (122, 8, 22))]
+    base = ramp(d * .92 + .10 * np.abs(ul) ** 2 + soft(30, 91) * .20 + soft(9, 92) * .08 + noise(2, 93) * .03, stops, 18)
+    lit = 1 + .14 * np.exp(-((ul + .18) / .30) ** 2) - .40 * np.abs(ul) ** 4 + soft(14, 94) * .12
+    L.over(np.clip(base * lit[..., None], 0, 255), liq * .97)
+    # light bent through the cone: a warm glow low in the middle and soft slanted folds
+    L.over((255, 196, 96), liq * np.exp(-((ul - .10) ** 2 / .16 + (d - .46) ** 2 / .035)) * .30)
+    fold = np.exp(-((ul - .52 - .10 * np.sin(d * 5)) / .05) ** 2) + .8 * np.exp(-((ul + .50 + .08 * np.sin(d * 6)) / .04) ** 2)
+    L.over((255, 218, 140), liq * fold * (.34 - .20 * d) * (soft(12, 95) > -.22))
+    L.over((120, 16, 6), liq * np.exp(-((ul - .74) / .09) ** 2) * .30)
+    L.over((255, 158, 64), liq * ss(.91, .97, np.abs(ul)) * .60)
+    # the shadow and bright lip just under the surface
+    lip = np.sqrt(np.clip(1 - ul ** 2, 0, 1)) * inner(full) * .15
+    L.over((255, 232, 164), liq * (np.abs(BY - full - lip - 1) < 1.2) * .55)
+    L.over((196, 62, 10), liq * np.exp(-((BY - full - lip - 6) / 3.2) ** 2) * .30)
+    r = np.random.default_rng(96)
+    for _ in range(34):                                    # flecks of light
+        by = r.uniform(full + 18, 326); b = cx + r.uniform(-.8, .8) * inner(by)
+        L.over((255, 236, 176), ((np.abs(BX - b) < 1.1) & (np.abs(BY - by) < 1.1)) * liq * r.uniform(.25, .7))
+    # the surface, seen from just above
+    sf = in_ell(cx, full + 1, inner(full), 14.5)
+    L.over(ramp(.10 + soft(18, 97) * .26 + .14 * (full + 8 - BY) / 14 + noise(2, 98) * .04, stops), sf * .96)
+    L.over((255, 240, 190), sf * (np.abs(((BX - cx + 26) / 46) ** 2 + ((BY - full + 3) / 5) ** 2 - 1) < .16) * .40)
+    side = [(cx - h, y) for y, h in prof], [(cx + h, y) for y, h in prof]
+    outline(L, lines([ell(cx, rim, 110, ry, 180, 360), *side]))
+    L.image().save(IMG(f'glass-{k}.png'), optimize=True)
+    F = Layer()
+    F.over((255, 240, 220), ((u > -.80) & (u < -.68) & (BY > rim + 13) & (BY < 306)) * (.50 - .42 * ss(226, 304, BY)))
+    F.over((255, 240, 220), ((u > -.63) & (u < -.60) & (BY > rim + 15) & (BY < 286)) * .26)
+    F.over((255, 240, 220), ((u > .78) & (u < .83) & (BY > rim + 12) & (BY < 292)) * .30)
+    outline(F, lines([ell(cx, rim, 110, ry, 0, 180)]), .9, False)
+    part(k, 'garnish', F)
+    # the cherry, slit onto the rim
+    C = Layer(); hx, hy, R_ = 757, 214, 27
+    st = [(hx + 1 - 3 * t - 17 * t ** 2.2, hy - 22 - 46 * t + 5 * t * t) for t in np.linspace(0, 1, 40)]
+    sm = lines([st], 2); C.over(ORANGE, blur(sm, 2) * .25 * (1 - sm))
+    C.over((112, 22, 14), sm); C.over((206, 74, 48), lines([[(x + 1, y) for x, y in st]]) * .9)
+    kx, ky = st[-1]; C.over((150, 34, 20), ((BX - kx) ** 2 + (BY - ky) ** 2 < 14) * 1.); C.over((232, 112, 76), ((BX - kx + 1) ** 2 + (BY - ky + 1) ** 2 < 3.5) * 1.)
+    qx, qy = (BX - hx) / R_, (BY - hy) / (R_ * .96)
+    rr = np.hypot(qx, qy * (1 + .05 * qx ** 2)); on = rr <= 1
+    C.over((255, 60, 30), blur(on * 1., 3) * .42 * ~on)
+    nz = np.sqrt(np.clip(1 - rr ** 2, 0, 1)); lam = np.clip(-.50 * qx - .58 * qy + .64 * nz, 0, 1)
+    v = .10 + .66 * lam + .20 * np.exp(-((rr - .90) / .09) ** 2) * (qx * .5 + qy * .8 > .25) + soft(8, 99) * .10 + noise(2, 100) * .05
+    C.over(ramp(v, [(0, (72, 2, 10)), (.25, (124, 6, 18)), (.5, (186, 14, 28)), (.72, (226, 36, 44)), (.9, (250, 92, 84)), (1, (255, 160, 140))], 11), on * 1.)
+    C.over((66, 2, 8), on * np.exp(-(((BX - hx - 1) / 9) ** 2 + ((BY - hy + 21) / 4.2) ** 2)) * .85)     # the dimple
+    C.over((255, 236, 226), on * (((qx + .40) / .17) ** 2 + ((qy + .34) / .24) ** 2 < 1) * .92)            # shine
+    C.over((255, 200, 186), on * (((qx + .16) / .07) ** 2 + ((qy + .54) / .07) ** 2 < 1) * .75)
+    C.over((255, 150, 120), on * (np.abs(rr - .80) < .035) * (qx > .25) * (qy > .15) * .45)
+    ed = on & ~(np.roll(on, 2, 0) & np.roll(on, -2, 0) & np.roll(on, 2, 1) & np.roll(on, -2, 1))
+    C.over((255, 104, 84), ed * .45)
+    part(k, 'garnish', C)
+
+
+martini(); old_fashioned(); espresso(); kir()
 pj = json.load(open(IMG('parts.json'))); pj.update(parts)
 json.dump(pj, open(IMG('parts.json'), 'w'), indent=1)
 for k in parts:
+    if k == 'martini': continue              # its list icon comes from the mockup
     c = Image.new('RGBA', (W, H)); c.alpha_composite(Image.open(IMG(f'glass-{k}.png')))
     if k == 'espresso':                      # foam cap
         F = Layer(); F.over((184, 116, 64), body(855, interp([(240, 88), (268, 83), (280, 75)]), 253, 264, 13)[0] * 1.); F.over((238, 200, 146), in_ell(855, 253, 88, 13) * 1.); c.alpha_composite(F.image())

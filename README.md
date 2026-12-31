@@ -69,4 +69,4 @@ tools/new-drinks.py     draws the drinks that have no mockup (run after build-as
 
 ## Changing the art
 
-The images in `public/img/` are made from the mockups in `design/`. To change the look, update a mockup (same size and layout) and run `python3 tools/build-assets.py`, then `python3 tools/new-drinks.py` (which draws the Espresso Martini, Old Fashioned and Kir Royale; they have no mockup). If a mockup's layout moves, update the coordinates in that script, in `public/styles.css`/`public/app.js` (positions of rows and buttons) and in `public/bar.js` (each glass's inside shape).
+The images in `public/img/` are made from the mockups in `design/`. To change the look, update a mockup (same size and layout) and run `python3 tools/build-assets.py`, then `python3 tools/new-drinks.py` (which draws the Espresso Martini, Old Fashioned and Kir Royale, which have no mockup, and a more detailed Sunset Martini). If a mockup's layout moves, update the coordinates in that script, in `public/styles.css`/`public/app.js` (positions of rows and buttons) and in `public/bar.js` (each glass's inside shape).

@@ -333,5 +333,5 @@ for k in parts:
     a = np.asarray(c).astype(float); a[..., :3] *= a[..., 3:] / 255
     sm = np.dstack([np.asarray(Image.fromarray(a[..., i].astype(np.float32)).resize((w, z), Image.BOX)) for i in range(4)])
     al = sm[..., 3:]; rgb = np.where(al > 0, sm[..., :3] * 255 / np.maximum(al, 1), 0); al = np.clip(al * 1.25, 0, 255)
-    ic = Image.new('RGBA', (64, 68)); ic.paste(Image.fromarray(np.dstack([np.clip(rgb * 1.12, 0, 255), al]).astype(np.uint8), 'RGBA'), ((104 - w) // 2, (68 - z) // 2 + 2))
+    ic = Image.new('RGBA', (80, 68)); ic.paste(Image.fromarray(np.dstack([np.clip(rgb * 1.12, 0, 255), al]).astype(np.uint8), 'RGBA'), ((104 - w) // 2, (68 - z) // 2 + 2))
     ic.save(IMG(f'icon-{k}.png'))

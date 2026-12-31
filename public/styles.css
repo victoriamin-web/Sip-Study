@@ -23,7 +23,7 @@ button:focus-visible { outline: 1px dashed #f0b483; outline-offset: 2px; }
 .drinks button { pointer-events: auto; }
 .sel-drink { left: 26px; width: 276px; height: 70px; mix-blend-mode: lighten; pointer-events: none; transition: top .25s ease; }
 /* the selected drink's icon, drawn over the highlight so its dark parts keep their colour */
-.sel-icon { left: 30px; width: 64px; height: 68px; pointer-events: none; transition: opacity .15s ease; }
+.sel-icon { left: 30px; width: 80px; height: 68px; pointer-events: none; transition: opacity .15s ease; }
 .drink {
   position: absolute; left: 35px; width: 257px; border-radius: 6px;
 }
@@ -38,7 +38,7 @@ button:focus-visible { outline: 1px dashed #f0b483; outline-offset: 2px; }
 }
 .price svg { width: 11px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 /* drinks without a mockup row: drawn live, under the highlight */
-.row-icon { left: 30px; width: 64px; height: 68px; }
+.row-icon { left: 30px; width: 80px; height: 68px; }
 .row-name { left: 132px; height: 40px; line-height: 40px; font-size: 24.5px; color: #f7dcc3; white-space: nowrap; }
 .row-name.long { font-size: 22.5px; letter-spacing: -.2px; }
 .row-line { left: 106px; width: 174px; height: 1px; background: linear-gradient(90deg, transparent, rgba(214, 112, 52, .55) 25%, rgba(214, 112, 52, .5) 70%, transparent); }

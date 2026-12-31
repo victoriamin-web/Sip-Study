@@ -132,7 +132,19 @@ n = LEFT1 - LEFT0
 panel[:, LEFT0 - SHIFT:LEFT1 - SHIFT] += np.maximum(lines[:, :n] - ink[PY0:PY1, LEFT0:LEFT1].clip(0), 0)
 panel[:, LEFT1 - SHIFT:BARS0] += lines[:, n:]
 panel[:, BARS0:BARS1] += ink[PY0:PY1, BARS0:BARS1]
-save(bg, OUT('main-bg.webp'))
+# drink list: the page puts Red Wine second, next to the other free drink. Each
+# row's icon and name move from their mockup row (ROW_TOP) to their row on the
+# page (PAGE_TOP); the lines between the rows stay where they are.
+ROW_TOP = {'lemon': 176, 'peach': 237, 'martini': 298, 'margarita': 359, 'pinacolada': 421, 'wine': 481}
+PAGE_TOP = {'lemon': 176, 'wine': 237, 'peach': 298, 'martini': 360, 'margarita': 421, 'pinacolada': 482}
+page = bg.copy()
+for k, y1 in PAGE_TOP.items():
+    d = y1 - ROW_TOP[k]
+    if d:
+        src = np.roll(bg, d, axis=0)
+        paste(page, src, 28, y1 + 5, 104, y1 + 67)   # icon
+        paste(page, src, 90, y1 + 8, 300, y1 + 61)   # name, overlapping the icon so no seam is left
+save(page, OUT('main-bg.webp'))
 
 
 # ------------------------------------------------- moving parts of drinks --
@@ -426,15 +438,20 @@ erase(hl, 13, 10, 262, 60, 20, side='right')
 save(hl, OUT('sel-drink.webp'))
 # the drink icons on their own, drawn over the highlight: with lighten alone
 # the dark parts of a glass (the wine, the bottom of the tea) would vanish
-ROW_TOP = [176, 237, 298, 359, 421, 481]
-IX0, IX1 = 30, 94
-for i, (k, _, _) in enumerate(DRINKS):
-    y0 = ROW_TOP[i] + 1
+IX0, IX1 = 30, 110
+for k, _, _ in DRINKS:
+    y0 = ROW_TOP[k] + 1
     t = bg[y0:y0 + 68, IX0:IX1].copy()
     ring = np.concatenate([t[:, :3].reshape(-1, 3), t[:, -3:].reshape(-1, 3), t[:2].reshape(-1, 3), t[-2:].reshape(-1, 3)])
     base = np.median(ring, axis=0)
     d = np.abs(t - base).max(axis=2)
     alpha = np.clip((d - 10) / 30, 0, 1)
+    alpha[:5] = 0  # the foot of the glass in the row above
+    if k == 'wine':  # the darkest wine is close to the panel's brown: keep the bowl solid
+        for y in range(20, 44):
+            xs = np.where(alpha[y] > .8)[0]
+            if len(xs):
+                alpha[y, xs[0]:xs[-1] + 1] = 1
     a3 = np.maximum(alpha[..., None], 1e-3)
     col = np.clip((t - base * (1 - a3)) / a3, 0, 255)
     Image.fromarray(np.dstack([col, alpha * 255]).astype(np.uint8), 'RGBA').save(OUT(f'icon-{k}.png'), optimize=True)

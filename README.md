@@ -14,7 +14,7 @@ npm start
 
 Then open http://localhost:3000, sign up, and start studying.
 
-To try the whole loop quickly, run it so that **1 real second = 1 study minute**:
+To try everything quickly, run it in test mode: **every drink is unlocked** and **1 real second = 1 study minute**. Nothing is saved as bought, so with `npm start` the locks are back.
 
 ```bash
 npm run dev
@@ -27,13 +27,14 @@ npm run dev
 | `PORT` | `3000` | Port to listen on |
 | `DATA_DIR` | `./data` | Where `db.json` (accounts and progress) is saved |
 | `TIME_SCALE` | `1` | Speeds up the study clock for testing. `60` = 1 s per minute |
+| `UNLOCK_ALL` | off | Set to `1` to have every drink unlocked for testing |
 | `SECURE_COOKIE` | off | Set to `1` when serving over HTTPS |
 
 ## How it works
 
 - **Design**: the page follows the mockups in `design/`. It is drawn at a fixed size (1670 × 942) and scaled to fit the window. The frames, headings and drink icons come straight from the mockup art (the mockups also show a Toppings panel, which the site leaves out: the BGM list fills that space); everything that changes (drink name, coins, clock, selected states, buttons, the drink itself) is live on top.
 - **Log in / Sign up**: email and password (8+ characters). "Forgot your password?" explains that resets aren't available yet.
-- **Drinks**: Lemon Sparkle, Peach Iced Tea, Sunset Martini, Margharita, Pinna Colada, Red Wine, Espresso Martini, Old Fashioned and Kir Royale. Each shows its own glass on the bar and its own short three-line description under the name (in `public/catalog.js`), and comes with its own garnish: a lemon wheel, peach and mint, a cherry, a lime wheel, a cherry and pineapple, coffee beans, an orange peel twist, a raspberry. Red Wine has none.
+- **Drinks**: Lemon Sparkle, Red Wine, Peach Iced Tea, Sunset Martini, Margharita, Pinna Colada, Espresso Martini, Old Fashioned and Kir Royale. Each shows its own glass on the bar and its own short three-line description under the name (in `public/catalog.js`), and comes with its own garnish, in that order: a lemon wheel, none, peach and mint, a cherry, a lime wheel, a cherry and pineapple, coffee beans, an orange peel twist, a raspberry.
 - **Sipping**: the liquid drains by volume in real time (cone and bowl glasses drop faster near the top, like a real glass) and sways gently the whole time, full or nearly empty. The surface is a single oval that reaches the glass walls, so no drink is left at the edges. Ice shrinks and melts away as the drink goes down, gone by the last sip. Peach slices and the mint sprig in the Peach Iced Tea sink with the drink and rest at the bottom of the glass when it's done. The garnish on the rim stays put. When the time is up, the empty glass stays on the bar until you close the message. The Old Fashioned's one big ice block gets smaller and rounder and is gone by the last sip; the Espresso Martini's foam rides down and thins, leaving the beans at the bottom; the Kir Royale's raspberry floats down on the surface and comes to rest in the glass.
 - **BGM**: Library Afternoon, Rain on the Window, Evening Piano, Distant City Lights and Starlit Study. All are generated live with the Web Audio API (no audio files) and keep playing in a background tab. Click a track to play it; click it again to stop.
 - **Study Timer**: 1 h to 5 h. The clock in the top pill shows the chosen time, then counts down while you study. **Pause** becomes **Resume**; **End** finishes early.

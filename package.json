@@ -6,7 +6,7 @@
   "private": true,
   "scripts": {
     "start": "node server.mjs",
-    "dev": "TIME_SCALE=60 node server.mjs"
+    "dev": "TIME_SCALE=60 UNLOCK_ALL=1 node server.mjs"
   },
   "engines": { "node": ">=18" }
 }

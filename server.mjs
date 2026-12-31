@@ -24,6 +24,10 @@ const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
 // Dev helper: TIME_SCALE=60 makes one real second count as one study minute.
 const TIME_SCALE = Math.max(1, Number(process.env.TIME_SCALE || 1));
+// Dev helper: UNLOCK_ALL=1 lets every account pour every drink. Nothing is
+// saved as bought, so the locks are back as soon as it is off.
+const UNLOCK_ALL = process.env.UNLOCK_ALL === '1';
+const ownedBy = u => UNLOCK_ALL ? { drinks: DRINKS.map(d => d.id) } : u.owned;
 const SECURE_COOKIE = process.env.SECURE_COOKIE === '1';
 const SESSION_DAYS = 30;
 const COOKIE = 'sip_session';
@@ -137,7 +141,7 @@ function publicState(u) {
   return {
     email: u.email,
     coins: u.coins,
-    owned: u.owned,
+    owned: ownedBy(u),
     prefs: u.prefs,
     active: u.active ? { ...u.active, elapsedMs: elapsedMs(u.active) } : null,
     history: u.history.slice(0, 20),
@@ -175,7 +179,7 @@ const PREF_KEYS = Object.keys(DEFAULT_PREFS);
 function sanitizePrefs(u, input, base = u.prefs) {
   const p = {};
   for (const k of PREF_KEYS) p[k] = base?.[k] ?? DEFAULT_PREFS[k];
-  const o = u.owned;
+  const o = ownedBy(u);
   if (!o.drinks.includes(p.drinkId)) p.drinkId = DEFAULT_PREFS.drinkId;
   if (!byId(MUSIC, p.music)) p.music = DEFAULT_PREFS.music;
   if (!Number.isInteger(p.durationMin) || p.durationMin < MIN_DURATION || p.durationMin > MAX_DURATION ||
@@ -287,7 +291,7 @@ const api = {
   async 'POST /api/buy'(req, res, body, u) {
     const item = byId(DRINKS, body.id);
     if (!item) return fail(res, 404, 'No such drink');
-    if (u.owned.drinks.includes(item.id)) return fail(res, 409, 'Already unlocked');
+    if (ownedBy(u).drinks.includes(item.id)) return fail(res, 409, 'Already unlocked');
     if (u.coins < item.price) return fail(res, 402, `You need ${item.price - u.coins} more coins`);
     u.coins -= item.price;
     u.owned.drinks.push(item.id);
@@ -416,5 +420,5 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
 }
 
 server.listen(PORT, HOST, () => {
-  console.log(`☕ Sip & Study running at http://localhost:${PORT}` + (TIME_SCALE > 1 ? `  (TIME_SCALE=${TIME_SCALE})` : ''));
+  console.log(`☕ Sip & Study running at http://localhost:${PORT}` + (TIME_SCALE > 1 ? `  (TIME_SCALE=${TIME_SCALE})` : '') + (UNLOCK_ALL ? '  (all drinks unlocked)' : ''));
 });

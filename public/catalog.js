@@ -8,6 +8,11 @@ export const DRINKS = [
     'where the last light lingers,',
     'soft and slow, before the night.',
   ] },
+  { id: 'wine', name: 'Red Wine', price: 0, poem: [
+    'Deep as velvet dusk—',
+    'a slow and quiet warmth',
+    'for the long, late pages.',
+  ] },
   { id: 'peach', name: 'Peach Iced Tea', price: 100, poem: [
     'Sun-warmed peach on ice—',
     'a slow, amber afternoon',
@@ -27,11 +32,6 @@ export const DRINKS = [
     'Coconut and cream—',
     'pineapple sweet as the shore,',
     'an island in a glass.',
-  ] },
-  { id: 'wine', name: 'Red Wine', price: 0, poem: [
-    'Deep as velvet dusk—',
-    'a slow and quiet warmth',
-    'for the long, late pages.',
   ] },
   { id: 'espresso', name: 'Espresso Martini', price: 700, poem: [
     'Midnight under cream—',

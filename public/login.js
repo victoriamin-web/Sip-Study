@@ -1,8 +1,7 @@
-import { startFizz } from './login-fizz.js';
+import { fitStage } from './fit.js';
 
 const $ = id => document.getElementById(id);
-
-startFizz($('fizz')).catch(() => {}); // only decoration: the page works without it
+fitStage($('stage'));
 
 let mode = 'login';
 const form = $('auth'), email = $('email'), pass = $('password'), submit = $('submit'), msg = $('msg');
@@ -19,7 +18,9 @@ function setMode(m) {
     t.classList.toggle('active', on);
     t.setAttribute('aria-selected', String(on));
   }
-  $('tabs').classList.toggle('second', m === 'signup');
+  const ind = $('tab-ind');
+  ind.style.left = m === 'login' ? '963px' : '1193px';
+  ind.style.width = m === 'login' ? '199px' : '221px';
   submit.textContent = m === 'login' ? 'Log In' : 'Sign Up';
   pass.autocomplete = m === 'login' ? 'current-password' : 'new-password';
   say('');

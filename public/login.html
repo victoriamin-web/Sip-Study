@@ -6,44 +6,39 @@
   <title>Sip &amp; Study · Log In</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E"><!-- no picture in the browser tab -->
   <link rel="preload" href="/fonts/eb-garamond-italic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/fonts/eb-garamond-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/img/login-bg.webp" as="image">
   <link rel="stylesheet" href="/login.css">
 </head>
 <body>
-  <div class="scene" aria-hidden="true"><canvas id="fizz"></canvas></div>
-
-  <main class="page">
+  <div class="bar" aria-hidden="true"></div>
+  <main class="stage" id="stage" style="width:1671px;height:941px">
     <h1 class="sr-only">Sip &amp; Study</h1>
 
-    <section class="card" aria-label="Log in or sign up">
-      <div class="tabs" id="tabs" role="tablist" aria-label="Log in or sign up">
-        <button class="tab active" type="button" role="tab" aria-selected="true" id="tab-login" data-mode="login">Log In</button>
-        <button class="tab" type="button" role="tab" aria-selected="false" id="tab-signup" data-mode="signup">Sign Up</button>
-      </div>
+    <div class="tabs" role="tablist" aria-label="Log in or sign up">
+      <button class="tab active" role="tab" aria-selected="true" id="tab-login" data-mode="login">Log In</button>
+      <button class="tab" role="tab" aria-selected="false" id="tab-signup" data-mode="signup">Sign Up</button>
+      <span class="tab-line" aria-hidden="true"></span>
+      <span class="tab-ind" id="tab-ind" aria-hidden="true"></span>
+    </div>
 
-      <form id="auth" novalidate>
-        <label for="email">Email</label>
-        <div class="field">
-          <input id="email" name="email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" required maxlength="254">
-        </div>
-        <label for="password">Password</label>
-        <div class="field">
-          <input id="password" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="200">
-          <button type="button" class="eye" id="eye" aria-label="Show password" aria-pressed="false">
-            <svg viewBox="0 0 32 32" aria-hidden="true">
-              <path d="M3 16c3.4-5.6 7.8-8.4 13-8.4S25.6 10.4 29 16c-3.4 5.6-7.8 8.4-13 8.4S6.4 21.6 3 16z"/>
-              <circle cx="16" cy="16" r="4.6"/>
-              <path class="slash" d="M6 27L26 5"/>
-            </svg>
-          </button>
-        </div>
-        <button type="submit" class="submit" id="submit">Log In</button>
-      </form>
+    <form id="auth" novalidate>
+      <label class="sr-only" for="email">Email</label>
+      <input class="field f-email" id="email" name="email" type="email" placeholder="Email"
+             autocomplete="email" autocapitalize="off" spellcheck="false" required maxlength="254">
+      <label class="sr-only" for="password">Password</label>
+      <input class="field f-pass" id="password" name="password" type="password" placeholder="Password"
+             autocomplete="current-password" required minlength="8" maxlength="200">
+      <button type="button" class="eye" id="eye" aria-label="Show password" aria-pressed="false">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M3 16c3.4-5.6 7.8-8.4 13-8.4S25.6 10.4 29 16c-3.4 5.6-7.8 8.4-13 8.4S6.4 21.6 3 16z"/>
+          <circle cx="16" cy="16" r="4.6"/>
+          <path class="slash" d="M6 27L26 5"/>
+        </svg>
+      </button>
+      <button type="submit" class="submit" id="submit">Log In</button>
+    </form>
 
-      <button type="button" class="forgot" id="forgot">Forgot your password?</button>
-      <p class="msg" id="msg" role="status" aria-live="polite"></p>
-    </section>
+    <button type="button" class="forgot" id="forgot">Forgot your password?</button>
+    <p class="msg" id="msg" role="status" aria-live="polite"></p>
   </main>
   <script type="module" src="/login.js"></script>
 </body>

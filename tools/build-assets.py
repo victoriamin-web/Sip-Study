@@ -10,7 +10,7 @@ The mockups are the source of truth for the look. This script:
 
 Run from the repo root:  python3 tools/build-assets.py   (needs Pillow, numpy)
 then python3 tools/new-drinks.py, which adds the drinks that have no mockup,
-and python3 tools/login-scene.py, which paints the log-in page's background.
+and python3 tools/login-bar.py, which paints the bar behind the log-in page.
 """
 import json
 import os
@@ -76,6 +76,31 @@ def blur(a, r):
     im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
     return np.asarray(im.filter(ImageFilter.GaussianBlur(r))).astype(np.float32)
 
+
+# ------------------------------------------------------------------ login --
+lg = load('login.webp', size=(1671, 941))
+erase(lg, 1000, 218, 1128, 266, 1)    # "Log In" tab
+erase(lg, 1222, 218, 1366, 266, 2)    # "Sign Up" tab
+erase(lg, 950, 264, 1426, 280, 3)     # tab underline (drawn live)
+erase(lg, 1024, 350, 1110, 388, 4)    # "Email" placeholder
+erase(lg, 1024, 440, 1140, 476, 5)    # "Password" placeholder
+erase(lg, 1366, 438, 1414, 478, 6)    # eye icon
+erase(lg, 1132, 548, 1248, 596, 7)    # button label
+# lift the frame, title, fields and button off the flat brown, so the bar can show
+# behind them (tools/login-bar.py), and leave the blossom out
+flat = np.median(lg[620:860, 120:780].reshape(-1, 3), axis=0)
+diff = lg - flat
+al = np.clip((diff[..., 0] - 9) / 84, 0, 1)
+rgb = np.clip(flat + diff / np.maximum(al, .02)[..., None], 0, 255)
+rgb = np.where((al > .98)[..., None], lg, rgb)
+frame = np.dstack([rgb, al * 255])
+frame[:218, :440] = frame[:218, 1671 - 440:][:, ::-1]                 # top left: the top right corner, mirrored
+frame[674:, 1250:] = frame[674:, :421][:, ::-1]                       # bottom right: the bottom left corner, mirrored
+for y in range(204, 218):                                              # ease the side lines across the two joins
+    t = (y - 203) / 15; frame[y, 30:50] = frame[203, 30:50] * (1 - t) + frame[218, 30:50] * t
+for y in range(660, 674):
+    t = (y - 659) / 15; frame[y, 1620:1640] = frame[659, 1620:1640] * (1 - t) + frame[674, 1620:1640] * t
+Image.fromarray(frame.astype(np.uint8), 'RGBA').save(OUT('login-frame.webp'), quality=95, method=6)
 
 # ------------------------------------------------------------------- main --
 DRINKS = [  # id, mockup, horizontal offset vs. the lemon mockup

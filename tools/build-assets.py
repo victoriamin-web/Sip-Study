@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the page art in public/img/ from the design mockups in design/.
+"""Build the page art in docs/img/ from the design mockups in design/.
 
 The mockups are the source of truth for the look. This script:
   * removes everything that is live on the page (text that changes, the
@@ -10,7 +10,7 @@ The mockups are the source of truth for the look. This script:
 
 Run from the repo root:  python3 tools/build-assets.py   (needs Pillow, numpy)
 then python3 tools/new-drinks.py, which adds the drinks that have no mockup,
-and python3 tools/login-bar.py, which paints the bar behind the log-in page.
+and python3 tools/welcome-bar.py, which paints the bar behind the welcome page.
 """
 import json
 import os
@@ -21,7 +21,7 @@ from backdrop import bottles, candle
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 D = lambda *p: os.path.join(ROOT, 'design', *p)
-OUT = lambda *p: os.path.join(ROOT, 'public', 'img', *p)
+OUT = lambda *p: os.path.join(ROOT, 'docs', 'img', *p)
 os.makedirs(OUT(), exist_ok=True)
 
 W, H = 1670, 942
@@ -88,7 +88,7 @@ erase(lg, 1024, 440, 1140, 476, 5)    # "Password" placeholder
 erase(lg, 1366, 438, 1414, 478, 6)    # eye icon
 erase(lg, 1132, 548, 1248, 596, 7)    # button label
 # lift the frame, title, fields and button off the flat brown, so the bar can show
-# behind them (tools/login-bar.py), and leave the blossom out
+# behind them (tools/welcome-bar.py), and leave the blossom out
 flat = np.median(lg[620:860, 120:780].reshape(-1, 3), axis=0)
 diff = lg - flat
 al = np.clip((diff[..., 0] - 9) / 84, 0, 1)
@@ -101,7 +101,10 @@ for y in range(204, 218):                                              # ease th
     t = (y - 203) / 15; frame[y, 30:50] = frame[203, 30:50] * (1 - t) + frame[218, 30:50] * t
 for y in range(660, 674):
     t = (y - 659) / 15; frame[y, 1620:1640] = frame[659, 1620:1640] * (1 - t) + frame[674, 1620:1640] * t
-Image.fromarray(frame.astype(np.uint8), 'RGBA').save(OUT('login-frame.webp'), quality=95, method=6)
+button = frame[528:614, 938:1442].copy()                                # no log-in form: the button alone, beside the title
+frame[205:690, 925:1455] = 0
+frame[463:549, 938:1442] = button
+Image.fromarray(frame.astype(np.uint8), 'RGBA').save(OUT('welcome-frame.webp'), quality=95, method=6)
 
 # ------------------------------------------------------------------- main --
 DRINKS = [  # id, mockup, horizontal offset vs. the lemon mockup
@@ -119,13 +122,19 @@ bg = shots['lemon'].copy()
 paste(bg, shots['martini'], 28, 176, 300, 246)
 erase(bg, 366, 106, 712, 172, 10)      # drink name + sparkle
 erase(bg, 374, 204, 690, 302, 18)      # description (each drink has its own)
-erase(bg, 1034, 100, 1114, 134, 11)    # coins
 erase(bg, 1194, 100, 1298, 134, 12)    # clock
 erase(bg, 758, 150, 1004, 562, 13)     # the glass and its reflection
 erase(bg, 1401, 188, 1607, 472, 14)    # timer list (labels + selected box)
 erase(bg, 1452, 522, 1574, 568, 15)    # Start label
 erase(bg, 1452, 612, 1580, 654, 16)    # Pause label
 erase(bg, 1468, 698, 1572, 740, 17)    # End label
+# the pill at the top shows only the time: its left end moves in to the hourglass, and
+# the coin and the bar beside it go
+cap = bg[88:148, 970:996].copy()
+sides = np.linspace(0, 1, 1138 - 968)[None, :, None]
+wall = lambda x: bg[88:148, x:x + 5].mean(axis=1)[:, None]
+bg[88:148, 968:1138] = wall(962) * (1 - sides) + wall(1314) * sides + np.random.default_rng(11).normal(0, 1.2, (60, 170, 1))
+bg[88:148, 1138:1164] = cap
 # BGM: copy an empty radio over the selected one and its glow
 bg[662:710, 920:971] = bg[703:751, 920:971]
 # bottom panel: the mockups have Toppings on the left and BGM on the right. There
@@ -225,7 +234,7 @@ def save_part(k, kind, i, rgb, al):
     sprite = np.dstack([rgb, al[..., None] * 255])[by0:by1, bx0:bx1]
     name = f'part-{k}-{kind}{i}.png'
     Image.fromarray(np.clip(sprite, 0, 255).astype(np.uint8), 'RGBA').save(OUT(name), optimize=True)
-    return {'kind': kind, 'src': '/img/' + name, 'x': int(bx0 + GX0), 'y': int(by0 + GY0),
+    return {'kind': kind, 'src': 'img/' + name, 'x': int(bx0 + GX0), 'y': int(by0 + GY0),
             'w': int(bx1 - bx0), 'h': int(by1 - by0)}
 
 
@@ -415,7 +424,7 @@ def split_parts(k, rgb, alpha):
         sprite = np.dstack([col, al[..., None] * 255])[by0:by1, bx0:bx1]
         name = f'part-{k}-{kind}{i}.png'
         Image.fromarray(np.clip(sprite, 0, 255).astype(np.uint8), 'RGBA').save(OUT(name), optimize=True)
-        manifest.append({'kind': kind, 'src': '/img/' + name, 'x': int(bx0 + GX0), 'y': int(by0 + GY0),
+        manifest.append({'kind': kind, 'src': 'img/' + name, 'x': int(bx0 + GX0), 'y': int(by0 + GY0),
                          'w': int(bx1 - bx0), 'h': int(by1 - by0)})
     parts_manifest[k] = manifest
     return clean

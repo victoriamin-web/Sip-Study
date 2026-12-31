@@ -2,7 +2,7 @@
  "lemon": [
   {
    "kind": "garnish",
-   "src": "/img/part-lemon-garnish0.png",
+   "src": "img/part-lemon-garnish0.png",
    "x": 868,
    "y": 177,
    "w": 108,
@@ -10,7 +10,7 @@
   },
   {
    "kind": "ice",
-   "src": "/img/part-lemon-ice1.png",
+   "src": "img/part-lemon-ice1.png",
    "x": 807,
    "y": 242,
    "w": 98,
@@ -20,7 +20,7 @@
  "peach": [
   {
    "kind": "mint",
-   "src": "/img/part-peach-mint0.png",
+   "src": "img/part-peach-mint0.png",
    "x": 809,
    "y": 194,
    "w": 89,
@@ -28,7 +28,7 @@
   },
   {
    "kind": "garnish",
-   "src": "/img/part-peach-garnish0.png",
+   "src": "img/part-peach-garnish0.png",
    "x": 873,
    "y": 182,
    "w": 106,
@@ -36,7 +36,7 @@
   },
   {
    "kind": "peach",
-   "src": "/img/part-peach-peach0.png",
+   "src": "img/part-peach-peach0.png",
    "x": 808,
    "y": 300,
    "w": 45,
@@ -44,7 +44,7 @@
   },
   {
    "kind": "peach",
-   "src": "/img/part-peach-peach1.png",
+   "src": "img/part-peach-peach1.png",
    "x": 820,
    "y": 332,
    "w": 76,
@@ -52,7 +52,7 @@
   },
   {
    "kind": "ice",
-   "src": "/img/part-peach-ice4.png",
+   "src": "img/part-peach-ice4.png",
    "x": 807,
    "y": 252,
    "w": 98,
@@ -62,7 +62,7 @@
  "margarita": [
   {
    "kind": "ice",
-   "src": "/img/part-margarita-ice0.png",
+   "src": "img/part-margarita-ice0.png",
    "x": 784,
    "y": 228,
    "w": 114,
@@ -72,7 +72,7 @@
  "pinacolada": [
   {
    "kind": "garnish",
-   "src": "/img/part-pinacolada-garnish0.png",
+   "src": "img/part-pinacolada-garnish0.png",
    "x": 831,
    "y": 192,
    "w": 45,
@@ -80,7 +80,7 @@
   },
   {
    "kind": "garnish",
-   "src": "/img/part-pinacolada-garnish1.png",
+   "src": "img/part-pinacolada-garnish1.png",
    "x": 853,
    "y": 116,
    "w": 104,
@@ -90,7 +90,7 @@
  "martini": [
   {
    "kind": "garnish",
-   "src": "/img/part-martini-garnish0.png",
+   "src": "img/part-martini-garnish0.png",
    "x": 744,
    "y": 212,
    "w": 222,
@@ -98,7 +98,7 @@
   },
   {
    "kind": "garnish",
-   "src": "/img/part-martini-garnish1.png",
+   "src": "img/part-martini-garnish1.png",
    "x": 727,
    "y": 140,
    "w": 60,
@@ -108,7 +108,7 @@
  "oldfashioned": [
   {
    "kind": "cube",
-   "src": "/img/part-oldfashioned-cube.png",
+   "src": "img/part-oldfashioned-cube.png",
    "x": 855,
    "y": 352,
    "w": 170,
@@ -182,7 +182,7 @@
   },
   {
    "kind": "dry",
-   "src": "/img/part-oldfashioned-dry1.png",
+   "src": "img/part-oldfashioned-dry1.png",
    "x": 786,
    "y": 446,
    "w": 138,
@@ -190,7 +190,7 @@
   },
   {
    "kind": "garnish",
-   "src": "/img/part-oldfashioned-garnish2.png",
+   "src": "img/part-oldfashioned-garnish2.png",
    "x": 774,
    "y": 320,
    "w": 162,
@@ -198,7 +198,7 @@
   },
   {
    "kind": "garnish",
-   "src": "/img/part-oldfashioned-garnish3.png",
+   "src": "img/part-oldfashioned-garnish3.png",
    "x": 895,
    "y": 277,
    "w": 52,
@@ -208,7 +208,7 @@
  "espresso": [
   {
    "kind": "garnish",
-   "src": "/img/part-espresso-garnish0.png",
+   "src": "img/part-espresso-garnish0.png",
    "x": 762,
    "y": 228,
    "w": 186,
@@ -216,7 +216,7 @@
   },
   {
    "kind": "bean",
-   "src": "/img/part-espresso-bean1.png",
+   "src": "img/part-espresso-bean1.png",
    "x": 846,
    "y": 244,
    "w": 18,
@@ -225,7 +225,7 @@
   },
   {
    "kind": "bean",
-   "src": "/img/part-espresso-bean2.png",
+   "src": "img/part-espresso-bean2.png",
    "x": 844,
    "y": 246,
    "w": 22,
@@ -234,7 +234,7 @@
   },
   {
    "kind": "bean",
-   "src": "/img/part-espresso-bean3.png",
+   "src": "img/part-espresso-bean3.png",
    "x": 844,
    "y": 246,
    "w": 22,
@@ -245,7 +245,7 @@
  "kir": [
   {
    "kind": "garnish",
-   "src": "/img/part-kir-garnish0.png",
+   "src": "img/part-kir-garnish0.png",
    "x": 822,
    "y": 164,
    "w": 66,
@@ -253,7 +253,7 @@
   },
   {
    "kind": "berry",
-   "src": "/img/part-kir-berry1.png",
+   "src": "img/part-kir-berry1.png",
    "x": 841,
    "y": 175,
    "w": 29,

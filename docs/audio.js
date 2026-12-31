@@ -135,13 +135,6 @@ export class SoundEngine {
     switch (name) {
       case 'pop': this._blip(480, t, 0.12, 'sine', 0.18, 880); break;
       case 'tick': this._blip(1200, t, 0.04, 'triangle', 0.05); break;
-      case 'coin':
-        this._blip(1318.5, t, 0.12, 'square', 0.05);
-        this._blip(1760, t + 0.08, 0.45, 'square', 0.05);
-        break;
-      case 'unlock':
-        [72, 76, 79, 84, 88].forEach((n, i) => this._blip(midi(n), t + i * 0.07, 0.5, 'triangle', 0.14));
-        break;
       case 'done':
         [67, 72, 76, 79, 84].forEach((n, i) => this._blip(midi(n), t + i * 0.11, 0.9, 'triangle', 0.13));
         [0, 1, 2, 3].forEach(i => { this._blip(1318.5, t + 0.7 + i * 0.12, 0.1, 'square', 0.04); this._blip(1760, t + 0.76 + i * 0.12, 0.3, 'square', 0.04); });

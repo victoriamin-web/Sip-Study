@@ -1,4 +1,4 @@
-// Specks of light over the blurry bar on the log-in page. Each one wanders slowly
+// Specks of light over the blurry bar on the welcome page. Each one wanders slowly
 // around its own spot and twinkles in its own time.
 
 const COLORS = ['255,172,88', '255,152,72', '255,190,116', '255,142,92'];
@@ -48,9 +48,9 @@ export function startLights(canvas, stage) {
     canvas.width = w * dpr; canvas.height = h * dpr;
     for (const l of lights) l.img = sprite(l.color, l.r * scale * dpr, (l.big ? 4.5 : 1.7) * scale * dpr, l.big ? .16 : .60, l.big ? .74 : 1);
     const s = stage.getBoundingClientRect(), at = (x, y, rx, ry) => [s.left + s.width * x, s.top + s.height * y, s.width * rx, s.height * ry];
-    words = [at(.29, .455, .125, .235), at(.71, .49, .172, .30)]; // the title, and the form
+    words = [at(.29, .455, .125, .235), at(.71, .49, .172, .30)]; // the title, and the button
   }
-  /** Lights fade out as they pass behind the title or the form, so the words stay clear. */
+  /** Lights fade out as they pass behind the title or the button, so the words stay clear. */
   const clear = (x, y) => words.reduce((v, [cx, cy, rx, ry]) => v * (1 - Math.exp(-(((x - cx) / rx) ** 6) - ((y - cy) / ry) ** 6)), 1);
 
   function draw(t) {

@@ -1,0 +1,32 @@
+@font-face { font-family: 'EB Garamond'; font-style: normal; font-weight: 400 600; font-display: swap; src: url(fonts/eb-garamond-normal.woff2) format('woff2'); }
+@font-face { font-family: 'EB Garamond'; font-style: italic; font-weight: 400 600; font-display: swap; src: url(fonts/eb-garamond-italic.woff2) format('woff2'); }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #1d0b07; }
+body { font-family: 'EB Garamond', Garamond, Georgia, serif; color: #f3dccb; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* an out-of-focus bar, filling the window whatever its shape (tools/welcome-bar.py) */
+.bar { position: fixed; inset: 0; background: url(img/welcome-bg.webp) 50% 50% / cover no-repeat; }
+#lights { position: absolute; inset: 0; width: 100%; height: 100%; } /* drifting specks of light (lights.js) */
+
+/* The page is drawn at a fixed size and scaled to fit the window. */
+.stage {
+  position: absolute; left: 50%; top: 50%;
+  transform-origin: 0 0;
+  background: url(img/welcome-frame.webp) 0 0 / 100% 100% no-repeat; /* the frame, title and button */
+}
+
+/* ---- the invitation, and the way in (the peach frame is part of the background art) ---- */
+.line {
+  position: absolute; left: 947px; top: 341px; width: 484px; margin: 0;
+  font-size: 33px; line-height: 45px; font-style: italic; text-align: center; color: #f6e0ce;
+}
+.enter {
+  position: absolute; left: 950px; top: 474px; width: 478px; height: 64px;
+  font-size: 34px; line-height: 62px; font-style: italic; font-weight: 600; text-align: center; text-decoration: none; color: #4b2219;
+  border-radius: 10px; transition: filter .15s, transform .1s;
+}
+.enter:hover { filter: drop-shadow(0 0 10px rgba(255, 200, 160, .35)); background: rgba(255, 255, 255, .06); }
+.enter:active { transform: translateY(1px); }
+.enter:focus-visible { outline: 1px dashed #4b2219; outline-offset: -8px; }

@@ -1,4 +1,5 @@
-import { DRINKS, MUSIC, MIN_DURATION, MAX_DURATION, DURATION_STEP, coinsFor, coinsForAbandon, byId } from './catalog.js';
+import { DRINKS, MUSIC, MIN_DURATION, MAX_DURATION, DURATION_STEP, byId } from './catalog.js';
+import { load, save, onChange } from './store.js';
 import { SoundEngine } from './audio.js';
 import { Bar } from './bar.js';
 import { fitStage } from './fit.js';
@@ -13,59 +14,28 @@ const DRINK_ROWS = [[182, 240], [242, 302], [303, 363], [364, 425], [426, 486], 
 const HOUR_Y = [217, 270, 324, 380, 434];
 const BGM_Y = [643.5, 685, 726, 768, 810];
 
-const S = { me: null, receivedAt: 0, completing: false };
+const S = { ...load(), completing: false };
+// For trying things out: study.html?speed=60 makes one real second count as one study minute.
+const SPEED = Math.max(1, Number(new URLSearchParams(location.search).get('speed')) || 1);
 const sound = new SoundEngine();
 const bar = new Bar($('bar'));
 startCandle($('candle'), $('candleGlow')).catch(e => console.error(e)); // burns whatever the drink is doing
-const fmtInt = n => n.toLocaleString('en-US');
-const LOCK = '<svg viewBox="0 0 11 13" aria-hidden="true"><rect x="1" y="5.5" width="9" height="6.5" rx="1"/><path d="M3 5.5V4a2.5 2.5 0 0 1 5 0v1.5"/></svg>';
 
-// ---------------------------------------------------------------- api --
-async function api(method, url, body) {
-  const opts = { method, headers: {} };
-  if (method !== 'GET') { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body || {}); }
-  const r = await fetch(url, opts);
-  if (r.status === 401) { location.replace('/login'); throw new Error('Please log in'); }
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(data.error || 'Something went wrong'); e.status = r.status; e.data = data; throw e; }
-  return data;
-}
-
-function apply(state) {
-  state.prefs = { ...state.prefs, ...unsaved }; // keep choices still on their way to the server
-  S.me = state;
-  S.receivedAt = Date.now();
-  render();
-}
-
-const prefs = () => S.me.prefs;
-const active = () => S.me?.active;
-const owns = id => S.me.owned.drinks.includes(id);
+// ------------------------------------------------------------- state --
+const prefs = () => S.prefs;
+const active = () => S.active;
 
 function elapsedMs() {
   const a = active();
-  if (!a) return 0;
-  return a.elapsedMs + (a.pausedAt ? 0 : (Date.now() - S.receivedAt) * S.me.timeScale);
+  return a ? Math.max(0, (a.pausedAt ?? Date.now()) - a.startedAt - a.pausedTotalMs) * SPEED : 0;
 }
 function remainingMs() {
   const a = active();
   return a ? Math.max(0, a.durationMin * 60e3 - elapsedMs()) : prefs().durationMin * 60e3;
 }
 
-let saveTimer = null, unsaved = {};
-function savePrefs(patch) {
-  Object.assign(S.me.prefs, patch);
-  Object.assign(unsaved, patch);
-  render();
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    const sent = { ...unsaved };
-    const settle = () => { for (const k in sent) if (unsaved[k] === sent[k]) delete unsaved[k]; };
-    api('PUT', '/api/prefs', S.me.prefs)
-      .then(r => { settle(); S.me.prefs = { ...r.prefs, ...unsaved }; render(); })
-      .catch(e => { settle(); toast(e.message); });
-  }, 250);
-}
+function savePrefs(patch) { Object.assign(S.prefs, patch); save(S); render(); }
+function setActive(a) { S.active = a; save(S); render(); }
 
 // ------------------------------------------------------------- build --
 function build() {
@@ -79,10 +49,10 @@ function build() {
     b.addEventListener('click', () => chooseDrink(d));
     if (i > 5) { // no mockup row for these: icon, name and line are live, under the highlight
       const c = Math.round((top + bottom) / 2);
-      $('selDrink').insertAdjacentHTML('beforebegin', `<img class="row-icon" src="/img/icon-${d.id}.png" alt="" style="top:${c - 34}px"><span class="row-name${d.name.length > 14 ? ' long' : ''}" aria-hidden="true" style="top:${c - 20}px">${d.name}</span><i class="row-line" style="top:${bottom}px"></i>`);
+      $('selDrink').insertAdjacentHTML('beforebegin', `<img class="row-icon" src="img/icon-${d.id}.png" alt="" style="top:${c - 34}px"><span class="row-name${d.name.length > 14 ? ' long' : ''}" aria-hidden="true" style="top:${c - 20}px">${d.name}</span><i class="row-line" style="top:${bottom}px"></i>`);
     }
     if (d.id === 'martini') // redrawn for the bar: only its name is part of the page art
-      $('selDrink').insertAdjacentHTML('beforebegin', `<img class="row-icon" src="/img/icon-martini.png" alt="" style="top:361px">`);
+      $('selDrink').insertAdjacentHTML('beforebegin', `<img class="row-icon" src="img/icon-martini.png" alt="" style="top:361px">`);
     list.append(b);
   });
 
@@ -111,11 +81,6 @@ function build() {
   $('startBtn').addEventListener('click', start);
   $('pauseBtn').addEventListener('click', pauseResume);
   $('endBtn').addEventListener('click', end);
-  $('logout').addEventListener('click', async () => {
-    sound.stop();
-    await api('POST', '/api/logout').catch(() => {});
-    location.replace('/login');
-  });
 }
 
 // ------------------------------------------------------------ render --
@@ -127,12 +92,11 @@ function placeIcon(id, top) {
   const first = !ico.dataset.id;
   ico.dataset.id = id;
   ico.style.transition = 'none'; ico.style.opacity = first ? '1' : '0';
-  ico.src = `/img/icon-${id}.png`; ico.style.top = (top + 1) + 'px';
+  ico.src = `img/icon-${id}.png`; ico.style.top = (top + 1) + 'px';
   if (!first) setTimeout(() => { ico.style.transition = ''; ico.style.opacity = '1'; }, 230);
 }
 
 function render() {
-  if (!S.me) return;
   const p = prefs(), a = active();
   const drinkId = a ? a.drinkId : p.drinkId;
   const duration = a ? a.durationMin : p.durationMin;
@@ -140,14 +104,10 @@ function render() {
   // drinks
   DRINKS.forEach((d, i) => {
     const b = document.querySelector(`.drink[data-id="${d.id}"]`);
-    const on = d.id === drinkId, locked = !owns(d.id);
+    const on = d.id === drinkId;
     b.classList.toggle('on', on);
-    b.classList.toggle('locked', locked);
     b.setAttribute('aria-current', on ? 'true' : 'false');
-    let price = b.querySelector('.price');
-    if (locked && !price) { b.insertAdjacentHTML('beforeend', `<span class="price">${LOCK}${fmtInt(d.price)}</span>`); }
-    if (!locked && price) price.remove();
-    b.title = locked ? `${d.name}: unlock for ${d.price} coins` : d.name;
+    b.title = d.name;
     if (on) {
       const top = Math.round((DRINK_ROWS[i][0] + DRINK_ROWS[i][1]) / 2) - 35;
       $('selDrink').style.top = top + 'px';
@@ -187,7 +147,6 @@ function render() {
   $('pauseLabel').textContent = paused ? 'Resume' : 'Pause';
   $('pauseBtn').classList.toggle('resume', paused);
 
-  $('coins').textContent = fmtInt(S.me.coins);
   bar.set({ drinkId });
   tick();
   stage.setAttribute('aria-busy', 'false');
@@ -200,7 +159,6 @@ function fmtClock(ms) {
 }
 
 function tick() {
-  if (!S.me) return;
   const a = active();
   const rem = remainingMs();
   $('clock').textContent = fmtClock(rem);
@@ -233,25 +191,10 @@ function ask({ title, text, ok = 'OK', cancel = null }) {
 }
 
 // ----------------------------------------------------------- actions --
-async function buy(item) {
-  if (S.me.coins < item.price) {
-    sfx('error');
-    return ask({ title: item.name, text: `Unlocks for ${fmtInt(item.price)} coins. You need ${fmtInt(item.price - S.me.coins)} more: keep studying!` });
-  }
-  const yes = await ask({ title: `Unlock ${item.name}?`, text: `This costs ${fmtInt(item.price)} of your ${fmtInt(S.me.coins)} coins.`, ok: 'Unlock', cancel: 'Not now' });
-  if (!yes) return false;
-  try {
-    apply(await api('POST', '/api/buy', { id: item.id }));
-    sfx('unlock');
-    return true;
-  } catch (e) { toast(e.message); return false; }
-}
-
 const busy = () => { toast('Your drink is on the go. End it to make changes.'); sfx('error'); };
 
-async function chooseDrink(d) {
+function chooseDrink(d) {
   if (active()) return active().drinkId === d.id ? null : busy();
-  if (!owns(d.id) && !(await buy(d))) return;
   if (prefs().drinkId !== d.id) { sfx('pop'); savePrefs({ drinkId: d.id }); }
 }
 
@@ -272,87 +215,63 @@ function chooseTrack(id) {
   }
 }
 
-async function start() {
-  if (active()) return;
+function start() {
+  if (active() || S.completing) return;
   sound.init();
-  try {
-    apply(await api('POST', '/api/session/start', prefs()));
-    sfx('sip');
-  } catch (e) { toast(e.message); }
+  setActive({ drinkId: prefs().drinkId, durationMin: prefs().durationMin, startedAt: Date.now(), pausedAt: null, pausedTotalMs: 0 });
+  sfx('sip');
 }
 
-async function pauseResume() {
+function pauseResume() {
   const a = active();
   if (!a) return;
-  try {
-    apply(await api('POST', `/api/session/${a.pausedAt ? 'resume' : 'pause'}`));
-    sfx('tick');
-  } catch (e) { toast(e.message); }
+  setActive(a.pausedAt
+    ? { ...a, pausedTotalMs: a.pausedTotalMs + Date.now() - a.pausedAt, pausedAt: null }
+    : { ...a, pausedAt: Date.now() });
+  sfx('tick');
 }
 
 async function end() {
   const a = active();
   if (!a) return;
-  const mins = Math.min(a.durationMin, Math.floor(elapsedMs() / 60e3));
-  const keep = coinsForAbandon(mins);
-  const yes = await ask({
-    title: 'End this drink?',
-    text: `You’ve studied ${mins} min. Ending now keeps ${fmtInt(keep)} coin${keep === 1 ? '' : 's'}; finishing the full ${a.durationMin / 60} h earns ${fmtInt(coinsFor(a.durationMin))}.`,
-    ok: 'End it', cancel: 'Keep sipping',
-  });
+  const mins = Math.min(a.durationMin, Math.floor(elapsedMs() / 60e3)), studied = mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h${mins % 60 ? ` ${mins % 60} min` : ''}`;
+  const yes = await ask({ title: 'End this drink?', text: `You’ve studied ${studied} of ${a.durationMin / 60} h.`, ok: 'End it', cancel: 'Keep sipping' });
   if (!yes || !active()) return;
-  try {
-    const r = await api('POST', '/api/session/abandon');
-    apply(r);
-    bar.set({ level: 1 });
-    ask({ title: 'Drink ended', text: r.reward.coins ? `You kept ${fmtInt(r.reward.coins)} coins for ${r.reward.minutes} min of study.` : 'No coins this time. Pour another when you’re ready.' });
-  } catch (e) { toast(e.message); }
+  setActive(null);
+  ask({ title: 'Drink ended', text: 'Pour another when you’re ready.' });
 }
 
 async function complete() {
   if (S.completing) return;
   S.completing = true;
-  try {
-    const name = byId(DRINKS, active().drinkId).name;
-    const r = await api('POST', '/api/session/complete');
-    apply(r);
-    sfx('done');
-    setTimeout(() => sfx('coin'), 500);
-    await new Promise(res => setTimeout(res, 2000)); // a moment to see the empty glass
-    await ask({ title: 'Cheers!', text: 'Ready for another?', ok: 'Pour another' });
-    bar.set({ level: 1 });
-  } catch (e) {
-    if (e.status === 425) setTimeout(() => { S.completing = false; tick(); }, Math.min(5000, (e.data?.remainingMs || 1000) / S.me.timeScale + 300));
-    else toast(e.message);
-    if (e.status === 425) return;
-  }
+  if ($('dialog').open) $('dialog').close(); // it finished while asking whether to end it
+  setActive(null);
+  sfx('done');
+  await new Promise(res => setTimeout(res, 2000)); // a moment to see the empty glass
+  await ask({ title: 'Cheers!', text: 'Ready for another?', ok: 'Pour another' });
   S.completing = false;
 }
 
 // -------------------------------------------------------------- loop --
 function loop(now) {
-  if (S.me) {
-    const a = active();
-    const level = a ? remainingMs() / (a.durationMin * 60e3) : S.completing ? 0 : 1; // stays empty until the message is closed
-    bar.set({ level, moving: !!a && !a.pausedAt });
-    bar.frame(now / 1000);
-  }
+  const a = active();
+  const level = a ? remainingMs() / (a.durationMin * 60e3) : S.completing ? 0 : 1; // stays empty until the message is closed
+  bar.set({ level, moving: !!a && !a.pausedAt });
+  bar.frame(now / 1000);
   requestAnimationFrame(loop);
 }
 
 // Browsers only allow sound after a click: resume the saved music then.
 addEventListener('pointerdown', () => {
-  if (!S.me) return;
   sound.init();
   const p = prefs();
   if (p.playing && !sound.playing) { sound.play(p.music); sound.setVolume(p.volume); render(); }
 }, { once: true, capture: true });
 
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) api('GET', '/api/me').then(apply).catch(() => {});
-});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+onChange(() => { Object.assign(S, load()); render(); }); // changed in another tab
 
 build();
 bar.ready.then(() => requestAnimationFrame(loop)).catch(e => console.error(e));
-api('GET', '/api/me').then(apply).catch(e => toast(e.message));
+render();
 setInterval(tick, 1000);

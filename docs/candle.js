@@ -22,7 +22,7 @@ function tone(v) {
 const RAMP = Array.from({ length: 65 }, (_, i) => tone(i / 64));
 
 export async function startCandle(canvas, glow) {
-  const [light, glass] = await Promise.all([load('/img/candle-light.webp'), load('/img/candle-glass.png')]);
+  const [light, glass] = await Promise.all([load('img/candle-light.webp'), load('img/candle-glass.png')]);
   canvas.width = BOX.w; canvas.height = BOX.h;
   const c = canvas.getContext('2d');
   const patch = document.createElement('canvas'); patch.width = FW; patch.height = FH;

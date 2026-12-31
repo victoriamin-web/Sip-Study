@@ -1,49 +1,48 @@
-// Shared catalog: used by the browser *and* by the server (which owns prices
-// and validates every purchase), so there is one source of truth.
+// The drinks, the music and the timer's choices.
 
 // Each drink has a short three-line description, shown under its name.
 export const DRINKS = [
-  { id: 'lemon', name: 'Lemon Sparkle', price: 0, poem: [
+  { id: 'lemon', name: 'Lemon Sparkle', poem: [
     'A golden sip of dusk—',
     'where the last light lingers,',
     'soft and slow, before the night.',
   ] },
-  { id: 'wine', name: 'Red Wine', price: 0, poem: [
+  { id: 'wine', name: 'Red Wine', poem: [
     'Deep as velvet dusk—',
     'a slow and quiet warmth',
     'for the long, late pages.',
   ] },
-  { id: 'peach', name: 'Peach Iced Tea', price: 100, poem: [
+  { id: 'peach', name: 'Peach Iced Tea', poem: [
     'Sun-warmed peach on ice—',
     'a slow, amber afternoon',
     'steeped in summer’s hush.',
   ] },
-  { id: 'martini', name: 'Sunset Martini', price: 500, poem: [
+  { id: 'martini', name: 'Sunset Martini', poem: [
     'A sky poured into glass—',
     'orange melting into rose,',
     'one cherry for the sun.',
   ] },
-  { id: 'margarita', name: 'Margharita', price: 500, poem: [
+  { id: 'margarita', name: 'Margharita', poem: [
     'Lime and a salted rim—',
     'a bright breath of the coast,',
     'cool against the heat.',
   ] },
-  { id: 'pinacolada', name: 'Pinna Colada', price: 600, poem: [
+  { id: 'pinacolada', name: 'Pinna Colada', poem: [
     'Coconut and cream—',
     'pineapple sweet as the shore,',
     'an island in a glass.',
   ] },
-  { id: 'espresso', name: 'Espresso Martini', price: 700, poem: [
+  { id: 'espresso', name: 'Espresso Martini', poem: [
     'Midnight under cream—',
     'three dark beans for luck,',
     'and one more chapter.',
   ] },
-  { id: 'oldfashioned', name: 'Old Fashioned', price: 800, poem: [
+  { id: 'oldfashioned', name: 'Old Fashioned', poem: [
     'Amber over ice—',
     'a curl of orange, a low lamp,',
     'time taken slowly.',
   ] },
-  { id: 'kir', name: 'Kir Royale', price: 900, poem: [
+  { id: 'kir', name: 'Kir Royale', poem: [
     'Champagne, blushing rose—',
     'a berry sinks through the stars,',
     'here’s to the finish.',
@@ -61,21 +60,6 @@ export const MUSIC = [
 export const MIN_DURATION = 60;   // minutes
 export const MAX_DURATION = 300;  // minutes
 export const DURATION_STEP = 60;  // minutes: the timer offers 1 h ... 5 h
-
-// 100 coins per hour of study: 1h -> 100, 2h -> 200 ... 5h -> 500.
-export const COINS_PER_HOUR = 100;
-export function coinsFor(minutes) {
-  return Math.round(Math.max(0, minutes) * COINS_PER_HOUR / 60);
-}
-
-// Ending early keeps half the rate for the time studied (50 coins per hour).
-export function coinsForAbandon(minutesSipped) {
-  return Math.floor(Math.max(0, minutesSipped) * COINS_PER_HOUR / 60 / 2);
-}
-
-export const STARTER = {
-  drinks: DRINKS.filter(d => d.price === 0).map(d => d.id),
-};
 
 export const DEFAULT_PREFS = {
   drinkId: 'lemon',

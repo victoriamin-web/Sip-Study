@@ -1,12 +1,9 @@
 {
   "name": "sip-and-study",
-  "version": "1.0.0",
-  "description": "A cozy, hand-drawn study café: pick a drink, set a timer, sip while you study, earn coins.",
+  "version": "2.0.0",
+  "description": "A cosy study bar: pick a drink, set a timer, and sip while you study.",
   "type": "module",
   "private": true,
-  "scripts": {
-    "start": "node server.mjs",
-    "dev": "TIME_SCALE=60 UNLOCK_ALL=1 node server.mjs"
-  },
+  "scripts": { "start": "node server.mjs" },
   "engines": { "node": ">=18" }
 }

@@ -96,12 +96,12 @@ export class Bar {
   }
 
   async _load() {
-    const jobs = [['bg', '/img/main-bg.webp']];
-    for (const id of Object.keys(GLASSES)) jobs.push([`glass-${id}`, `/img/glass-${id}.png`]);
+    const jobs = [['bg', 'img/main-bg.webp']];
+    for (const id of Object.keys(GLASSES)) jobs.push([`glass-${id}`, `img/glass-${id}.png`]);
     await Promise.all(jobs.map(async ([k, src]) => { this.images[k] = await loadImage(src); }));
     for (const g of Object.values(GLASSES)) g.table = volumeTable(g);
     // ice and peach slices lifted out of the glass art (see tools/build-assets.py)
-    this.parts = await fetch('/img/parts.json').then(r => r.json());
+    this.parts = await fetch('img/parts.json').then(r => r.json());
     await Promise.all(Object.values(this.parts).flat().map(async p => { p.img = await loadImage(p.src); }));
     for (const [id, g] of Object.entries(GLASSES)) {
       g.bottom = g.profile[g.profile.length - 1][0];

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Paint the background of the log-in page: a bar at night, out of focus. The specks
-of light drifting over it are live (public/login-lights.js). The frame, title and fields in front of it come from the mockup
-(tools/build-assets.py).   Run from the repo root:  python3 tools/login-bar.py
+"""Paint the background of the welcome page: a bar at night, out of focus. The specks
+of light drifting over it are live (docs/lights.js). The frame, title and fields in front of it come from the mockup
+(tools/build-assets.py).   Run from the repo root:  python3 tools/welcome-bar.py
 """
 import os
 import numpy as np
@@ -48,4 +48,4 @@ for x, y, r, k in ((262, 128, 30, .95), (742, 84, 22, .70), (1212, 98, 24, .75),
     a = screen(a, ss(r + 7, r - 7, q)[..., None] * np.array((255, 188, 104)) * (.62 + .30 * ss(r, 0, q))[..., None] * k); a += glow(x, 806, 230, 24, (70, 29, 9)) * k
 
 a = a * (.96, .86, .80) + rng.normal(0, 1.3, (H, W, 1))
-Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(os.path.join(ROOT, 'public', 'img', 'login-bg.webp'), quality=90, method=6)
+Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(os.path.join(ROOT, 'docs', 'img', 'welcome-bg.webp'), quality=90, method=6)

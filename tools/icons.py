@@ -8,7 +8,7 @@ STEM = 51                                       # where the middle of the glass 
 
 
 def small_icon(img, k, parts, height, stem_x, foot, line=1.35, wine=None, how=Image.BOX):
-    """img: path of a file in public/img. parts: the drink's entries in parts.json.
+    """img: path of a file in docs/img. parts: the drink's entries in parts.json.
     foot: (x, y, rx, ry) of the glass's round foot; ry 0 for a straight glass.
     line: how much to strengthen thin outlines. wine: (top, bottom) of a drink so dark
     that it is see-through in the sprite; it is made solid and a little brighter. how: the resize filter."""
@@ -16,7 +16,7 @@ def small_icon(img, k, parts, height, stem_x, foot, line=1.35, wine=None, how=Im
     c.alpha_composite(Image.open(img(f'glass-{k}.png')), (0, Y0 - TOP))
     order = ['ice', 'peach', 'mint', 'garnish']  # as the bar draws them
     for e in sorted(parts, key=lambda e: order.index(e['kind'])):
-        c.alpha_composite(Image.open(img(e['src'][5:])), (e['x'] - X0, e['y'] - TOP))
+        c.alpha_composite(Image.open(img(e['src'][4:])), (e['x'] - X0, e['y'] - TOP))
     t = np.asarray(c).astype(np.float32)
     yy, xx = np.mgrid[TOP:Y1, X0:X1] + 0.5
     # only the glass: without the shine on the table around its foot

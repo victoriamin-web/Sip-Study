@@ -4,8 +4,8 @@ and the Sunset Martini, whose mockup is much plainer than the rest.
 
 They follow the look of the mockup glasses: 2 px stepped cream outlines with a
 warm glow, painterly liquid, and the wine glass's own stem and foot. Writes the
-glass, moving parts and list icon of each into public/img/ and adds them to
-parts.json. The shape of each glass's inside is in GLASSES in public/bar.js.
+glass, moving parts and list icon of each into docs/img/ and adds them to
+parts.json. The shape of each glass's inside is in GLASSES in docs/bar.js.
 
 Run from the repo root, after build-assets.py:  python3 tools/new-drinks.py
 """
@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw, ImageFilter
 from icons import small_icon
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-IMG = lambda *p: os.path.join(ROOT, 'public', 'img', *p)
+IMG = lambda *p: os.path.join(ROOT, 'docs', 'img', *p)
 X0, Y0, W, H = 700, 140, 340, 390
 yy, xx = np.mgrid[0:H, 0:W]
 PX, PY = xx + X0 + .5, yy + Y0 + .5
@@ -110,7 +110,7 @@ def part(k, kind, L, **extra):
     im = L.image() if isinstance(L, Layer) else L
     box = im.getbbox(); c = im.crop(box)
     name = f'part-{k}-{kind}{len(parts.setdefault(k, []))}.png'; c.save(IMG(name), optimize=True)
-    e = {'kind': kind, 'src': '/img/' + name, 'x': box[0] + X0, 'y': box[1] + Y0, 'w': c.width, 'h': c.height}; e.update(extra)
+    e = {'kind': kind, 'src': 'img/' + name, 'x': box[0] + X0, 'y': box[1] + Y0, 'w': c.width, 'h': c.height}; e.update(extra)
     parts[k].append(e)
 
 
@@ -216,7 +216,7 @@ def old_fashioned():
             strip.alpha_composite(c, (i * cell + (cell - c.width) // 2, j * cell + (cell - c.height) // 2))
         bb = strip.crop((i * cell, 0, (i + 1) * cell, cell)).getbbox(); rows.append([bb[1], bb[3]])
     strip.save(IMG(f'part-{k}-cube.png'), optimize=True)
-    parts[k] = [{'kind': 'cube', 'src': f'/img/part-{k}-cube.png', 'x': cx, 'y': full, 'w': cell, 'h': cell, 'rows': rows}]
+    parts[k] = [{'kind': 'cube', 'src': f'img/part-{k}-cube.png', 'x': cx, 'y': full, 'w': cell, 'h': cell, 'rows': rows}]
     part(k, 'dry', D)
     # the cut-crystal pattern, highlights and front of the rim stay in front
     F = Layer(); cuts = []; y0c, y1c = 412, 470
@@ -422,7 +422,7 @@ for k in parts:
     if k == 'espresso':                      # foam cap
         F = Layer(); F.over((184, 116, 64), body(855, interp([(240, 88), (268, 83), (280, 75)]), 253, 264, 13)[0] * 1.); F.over((238, 200, 146), in_ell(855, 253, 88, 13) * 1.); c.alpha_composite(F.image())
     for p in parts[k]:
-        im = Image.open(IMG(p['src'][5:]))
+        im = Image.open(IMG(p['src'][4:]))
         if p['kind'] == 'cube':
             wet, dry = im.crop((0, 170, 170, 340)), im.crop((0, 0, 170, 118 - 41)); c.alpha_composite(wet, (855 - 84 - X0, 386 - 85 - Y0)); c.alpha_composite(dry, (855 - 84 - X0, 386 - 85 - Y0))
         elif p['kind'] != 'dry': c.alpha_composite(im, (p['x'] - X0, p['y'] - Y0))

@@ -2,13 +2,13 @@
   * bottles(): the books on the shelf at the bottom left make way for three
     large wine bottles side by side, each turned a different way, behind the panels;
   * candle(): lifts the flame and the candle's light out of the art, so the page
-    can make them flicker (public/candle.js).
+    can make them flicker (docs/candle.js).
 """
 import os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-FONT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'public', 'fonts', 'eb-garamond-italic.woff2')
+FONT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'docs', 'fonts', 'eb-garamond-italic.woff2')
 
 ss = lambda a, b, x: (lambda u: u * u * (3 - 2 * u))(np.clip((x - a) / (b - a), 0, 1))
 
@@ -139,7 +139,7 @@ FLAME = (1196, 449)                               # foot of the flame
 
 def candle(page, out):
     """Take the painted flame away and dim the candle's light a little; save the light and the
-    glass's cut pattern as see-through images for public/candle.js to put back, moving."""
+    glass's cut pattern as see-through images for docs/candle.js to put back, moving."""
     box = page[CY0:CY1, CX0:CX1]; h, w = box.shape[:2]; yy, xx = np.mgrid[CY0:CY1, CX0:CX1]
     img = lambda a: Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
     med = np.asarray(img(box).filter(ImageFilter.MedianFilter(7))).astype(float)

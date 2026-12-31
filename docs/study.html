@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sip &amp; Study</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E"><!-- no picture in the browser tab -->
-  <link rel="preload" href="/fonts/eb-garamond-italic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/fonts/eb-garamond-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="preload" href="fonts/eb-garamond-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/eb-garamond-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <main class="stage" id="stage" style="width:1670px;height:942px" aria-busy="true">
@@ -15,17 +15,15 @@
 
     <!-- Drinks (names and icons are part of the background art) -->
     <nav class="drinks" aria-label="Drinks">
-      <img class="sel-drink" id="selDrink" src="/img/sel-drink.webp" alt="" aria-hidden="true">
+      <img class="sel-drink" id="selDrink" src="img/sel-drink.webp" alt="" aria-hidden="true">
       <img class="sel-icon" id="selIcon" alt="" aria-hidden="true">
       <div id="drinkList"></div>
     </nav>
-    <button class="logout" id="logout" type="button">Log out</button>
 
     <!-- Centre: the drink on the bar -->
     <h2 class="drink-name"><span id="drinkName">Lemon Sparkle</span><svg class="spark" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5c.6 4.6 2.6 7.4 8 8.5-5.4 1.1-7.4 3.9-8 8.5-.6-4.6-2.6-7.4-8-8.5 5.4-1.1 7.4-3.9 8-8.5z"/></svg></h2>
     <p class="poem" id="poem"></p>
-    <div class="pill" aria-label="Coins and time">
-      <span class="coins" id="coins" title="Coins">0</span>
+    <div class="pill" aria-label="Time">
       <span class="clock" id="clock" title="Study time">00:00:00</span>
     </div>
     <canvas class="bar" id="bar" aria-hidden="true"></canvas>
@@ -36,14 +34,14 @@
 
     <!-- BGM -->
     <div class="bgm" id="bgm" role="radiogroup" aria-label="Background music">
-      <img class="radio-on" id="radioOn" src="/img/radio-on.webp" alt="" aria-hidden="true">
+      <img class="radio-on" id="radioOn" src="img/radio-on.webp" alt="" aria-hidden="true">
       <span class="eq" id="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
     </div>
 
     <!-- Study timer -->
     <div class="timer" id="timer" role="radiogroup" aria-label="Study time">
       <span class="guide l" aria-hidden="true"></span><span class="guide r" aria-hidden="true"></span>
-      <img class="sel-time" id="selTime" src="/img/sel-time.webp" alt="" aria-hidden="true">
+      <img class="sel-time" id="selTime" src="img/sel-time.webp" alt="" aria-hidden="true">
     </div>
     <button class="act start" id="startBtn" type="button"><span class="ico play" aria-hidden="true"></span>Start</button>
     <button class="act pause" id="pauseBtn" type="button"><span class="ico bars" aria-hidden="true"></span><span id="pauseLabel">Pause</span></button>
@@ -61,6 +59,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="/app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 """Changes to the room behind the main page, used by build-assets.py:
-  * bottles(): the books on the shelf at the bottom left make way for two wine
-    bottles, one standing and one knocked over, behind the panels;
+  * bottles(): the books on the shelf at the bottom left make way for three
+    large wine bottles side by side, each turned a different way, behind the panels;
   * candle(): lifts the flame and the candle's light out of the art, so the page
     can make them flicker (public/candle.js).
 """
@@ -31,7 +31,9 @@ Y0, Y1, X1 = 779, 942, 400         # the strip of shelf the bottles stand in; ev
 Q = 4                              # painted this many times larger, then reduced
 GREEN = [(0, (14, 8, 4)), (.25, (30, 21, 9)), (.5, (56, 42, 17)), (.72, (110, 78, 32)), (.88, (190, 128, 52)), (1, (255, 206, 128))]
 AMBER = [(0, (20, 7, 4)), (.25, (46, 16, 8)), (.5, (84, 32, 14)), (.72, (128, 62, 22)), (.88, (204, 112, 46)), (1, (255, 200, 120))]
+WINE = [(0, (22, 5, 5)), (.25, (50, 10, 10)), (.5, (88, 20, 17)), (.72, (138, 46, 28)), (.88, (212, 104, 52)), (1, (255, 200, 126))]
 PAPER = [(0, (58, 25, 15)), (.3, (104, 52, 30)), (.6, (164, 94, 56)), (.82, (206, 138, 86)), (1, (244, 190, 130))]
+BLACK = [(0, (14, 7, 5)), (.3, (30, 14, 10)), (.6, (52, 25, 17)), (.82, (84, 42, 27)), (1, (150, 84, 50))]      # a dark label
 FOIL = [(0, (34, 5, 6)), (.35, (84, 14, 14)), (.65, (136, 30, 22)), (.85, (206, 84, 44)), (1, (255, 190, 120))]
 GOLD = np.array((226, 146, 66.))
 
@@ -48,13 +50,13 @@ def radius(u, sloping):
     return np.where((u < 0) | (u > 1), 0, r)
 
 
-def bottle(px, py, base, angle, L, R, glass, bend, seed, name, roll, sloping=False):
+def bottle(px, py, base, angle, L, R, glass, bend, seed, name, roll, sloping=False, dark=False):
     """Colour and coverage of a bottle. base: middle of its foot; angle: of its axis, 0 = upright,
     90 = lying with the neck to the right. bend: how much the label's edges curve;
-    roll: how far the bottle is turned, so the label is not square to us."""
+    roll: how far the bottle is turned, so the label is not square to us. dark: a black label printed in gold."""
     a = np.radians(angle); dx, dy = px - base[0], py - base[1]
     along, v = (dx * np.sin(a) - dy * np.cos(a)) / L, (dx * np.cos(a) + dy * np.sin(a)) / R
-    along = along + .020 * np.sqrt(np.clip(1 - v * v, 0, 1)) * (along < .1)                # the foot is round
+    along = along + .020 * np.sqrt(np.clip(1 - v * v, 0, 1)) * (1 - ss(.0, .085, along))                # the foot is round
     r = radius(along, sloping); n = v / np.maximum(r, 1e-3); inside = (np.abs(n) <= 1) & (r > 0); n = np.clip(n, -1, 1)
     curve = np.sqrt(1 - n * n); u = along + bend * (curve - 1) * r                      # follows the round of the bottle
     lit = n if abs(angle) < 45 else -n                                                  # light from the right; from above when lying down
@@ -69,8 +71,8 @@ def bottle(px, py, base, angle, L, R, glass, bend, seed, name, roll, sloping=Fal
     glassy = u; u = u + (.038 if sloping else 0)                                        # the label sits a little lower under sloping shoulders
     w = np.arcsin(n) / 1.571 - roll                                                     # position round the bottle, so print narrows to the sides
     lab = (u > .135) & (u < .455) & (np.abs(w) < .72)
-    p = .30 + .30 * ss(-.8, .7, lit) - .26 * ss(.45, 1, -lit) - .14 * ss(.82, 1, lit) + .07 * grain + .04 * soft(*px.shape, 2 * Q, 3 * Q, seed + 2)
-    c = np.where(lab[..., None], ramp(p, PAPER), c)
+    p = .30 + .30 * ss(-.8, .7, lit) - .26 * ss(.45, 1, -lit) - .14 * ss(.82, 1, lit) + .035 * grain + .03 * soft(*px.shape, 2 * Q, 3 * Q, seed + 2)
+    c = np.where(lab[..., None], ramp(p, BLACK if dark else PAPER, 40), c)
     ink, gold = np.zeros(px.shape), np.zeros(px.shape)
     gold = np.where((np.abs(u - .155) < .0048) | (np.abs(u - .436) < .0048), .8, gold) * (np.abs(w) < .66)
     d = np.abs(w) / .150 + np.abs(u - .372) / .034; gold = np.where((np.abs(d - 1) < .26) | (d < .34), .9, gold)     # a small ornament, like the ones on the books
@@ -81,8 +83,8 @@ def bottle(px, py, base, angle, L, R, glass, bend, seed, name, roll, sloping=Fal
     ink = np.maximum(ink, tile[np.clip(ty, 0, 119).astype(int), np.clip(tx, 0, 399).astype(int)] * on * .82)
     for row, half in ((.232, .26), (.204, .36), (.183, .28)):
         ink = np.where((np.abs(u - row) < .0050) & (np.abs(w) < half) & (np.sin(w * 47 + row * 90) > -.75), .42, ink)
-    c = np.where(lab[..., None], c * (1 - ink[..., None]) + np.array((58, 18, 12.)) * ink[..., None], c)
-    c = np.where(lab[..., None], c * (1 - gold[..., None]) + np.array((150, 62, 24.)) * (.62 + .5 * ss(-.7, .7, lit))[..., None] * gold[..., None], c)
+    c = np.where(lab[..., None], c * (1 - ink[..., None]) + np.array((214, 138, 66.) if dark else (58, 18, 12.)) * ink[..., None], c)
+    c = np.where(lab[..., None], c * (1 - gold[..., None]) + np.array((226, 140, 62.) if dark else (150, 62, 24.)) * (.62 + .5 * ss(-.7, .7, lit))[..., None] * gold[..., None], c)
     u = glassy
     # foil over the neck, a gold band at its foot
     f = u > .775; c = np.where(f[..., None], ramp(.36 + .20 * lit + .30 * np.exp(-((lit + .45) / .2) ** 2) + .52 * np.exp(-((lit - .74) / .15) ** 2) - .2 * ss(.8, 1, np.abs(n)), FOIL), c)
@@ -111,23 +113,19 @@ def bottles(page):
 
     gy, gx = np.mgrid[0:h * Q, 0:X1 * Q]; px, py = (gx + .5) / Q, (gy + .5) / Q + Y0
     small = lambda a: a.reshape(h, Q, X1, Q, -1).mean(axis=(1, 3))
-    stand = dict(base=(90, 903), angle=0, L=214, R=30.5, glass=GREEN, bend=.034, seed=11, name='Rosso', roll=-.20, sloping=True)
-    lying = dict(base=(103, 872), angle=97, L=226, R=30, glass=AMBER, bend=.024, seed=23, name='Merlot', roll=-.26)
+    row = [dict(base=(61, 906), angle=0, L=232, R=38, glass=GREEN, bend=.036, seed=11, name='Rosso', roll=-.36, sloping=True),
+           dict(base=(255, 904), angle=0, L=226, R=38, glass=AMBER, bend=.036, seed=23, name='Merlot', roll=.33, sloping=True, dark=True),
+           dict(base=(155, 911), angle=0, L=238, R=39, glass=WINE, bend=.036, seed=37, name='Pinot', roll=-.06, sloping=True)]
     # shadows on the shelf (towards the left, away from the light) and faint reflections in its polish
-    slope = 902 + (xx - 100) * np.tan(np.radians(7)) * .8                                # where the lying bottle touches the shelf
-    dark = np.exp(-(((xx - 80) / 48) ** 2 + ((yy - 906) / 6) ** 2) ** 1.4) * .74
-    dark = np.maximum(dark, np.exp(-(((xx - 160) / 88) ** 4 + ((yy - slope) / 6) ** 2)) * .80)
-    dark = np.maximum(dark, np.exp(-(((xx - 272) / 46) ** 4 + ((yy - 911) / 5) ** 2)) * .46)
-    img *= (1 - dark * (yy > 780) * np.where(yy > 917, .55, 1))[..., None]
-    for x, wd, a in ((62, 9, .16), (140, 26, .13)):
-        img += (np.exp(-((xx - x) / wd) ** 2) * ss(911, 914, yy) * (1 - ss(917, 920, yy)) * a)[..., None] * np.array((190, 92, 34.))
-    for b in (stand, lying):
+    for b in row:
+        x, y = b['base']; dark = np.exp(-(((xx - x + 9) / 52) ** 2 + ((yy - y - 1) / 6) ** 2) ** 1.4) * .74
+        img *= (1 - dark * np.where(yy > 917, .4, 1))[..., None]
+        img += (np.exp(-((xx - x - 22) / 9) ** 2) * ss(911, 914, yy) * (1 - ss(917, 920, yy)) * .22)[..., None] * np.array((190, 92, 34.))
+    for b in row:
         c, a = bottle(px, py, **b); a_ = small(a)
-        if b is lying:                                                                  # it shades the bottle behind it
-            near = np.asarray(Image.fromarray((a_[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(6))) / 255.
-            img *= (1 - .55 * near * (xx < 124))[..., None]
-        c_ = small(c * a[..., None]) / np.maximum(a_, 1e-6)
-        img = img * (1 - a_) + c_ * a_
+        near = np.asarray(Image.fromarray((a_[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(9))) / 255.
+        img *= (1 - .45 * near)[..., None]                                              # it shades the wall and the bottles beside it
+        c_ = small(c * a[..., None]) / np.maximum(a_, 1e-6); img = img * (1 - a_) + c_ * a_
     img = np.where((yy < 787)[..., None], np.maximum(img, img + spill * .8), img)
     # the frame itself, with the panels above and beside the shelf, stays as it was
     keep = (1 - ss(780, 783, yy)) + ss(303, 309, xx) * (1 - ss(884, 890, yy)); keep = np.clip(keep, 0, 1)[..., None]
